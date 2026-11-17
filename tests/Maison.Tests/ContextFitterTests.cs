@@ -146,7 +146,7 @@ public sealed class ContextFitterTests
     }
 
     [Fact]
-    public void Two_big_documents_are_both_cut()
+    public void Two_big_documents_are_cut_until_they_fit()
     {
         var c = new Conversation();
         var m = Msg("user", "compare");
@@ -157,7 +157,8 @@ public sealed class ContextFitterTests
         var r = ContextFitter.Fit(c, "sys", 32768);
 
         Assert.False(r.TooLarge);
-        Assert.Equal(2, r.Notes.Count);
+        var note = Assert.Single(r.Notes); // one.pdf is cut to nothing (no note); two.pdf is cut to fit
+        Assert.Contains("two.pdf", note);
         Assert.True(Total(r) <= Budget);
     }
 
@@ -212,5 +213,33 @@ public sealed class ContextFitterTests
         Assert.Empty(r.Messages);
         Assert.False(r.OlderDropped);
         Assert.False(r.TooLarge);
+    }
+
+    private static Conversation StemChat(string newText)
+    {
+        var c = new Conversation();
+        var m1 = Msg("user", "look");
+        m1.Attachments.Add(new ChatAttachment { Id = "i1", Name = "view1.png", Kind = "image", File = "stored-view1.png" });
+        c.Messages.Add(m1);
+        c.Messages.Add(Msg("assistant", "nice"));
+        c.Messages.Add(Msg("user", newText));
+        return c;
+    }
+
+    [Fact]
+    public void Stem_alone_re_sends_older_attachment()
+    {
+        var r = ContextFitter.Fit(StemChat("what about view1?"), "sys", 32768);
+
+        Assert.Equal(new[] { "stored-view1.png" }, r.Messages[0].ImageFiles);
+    }
+
+    [Fact]
+    public void Stem_inside_a_longer_word_does_not_count()
+    {
+        var r = ContextFitter.Fit(StemChat("view12 is nicer"), "sys", 32768);
+
+        Assert.Empty(r.Messages[0].ImageFiles);
+        Assert.Contains("[earlier: view1.png]", r.Messages[0].Content);
     }
 }

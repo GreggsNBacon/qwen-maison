@@ -1,6 +1,6 @@
 using System.IO;
-using System.Text.RegularExpressions;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace Maison.Services.Chat;
 
@@ -57,6 +57,7 @@ public static class ContextFitter
             var kept = Math.Clamp((int)((budget - others) * 3.5) - 8, 0, full.Length);
             texts[longest] = full[..kept];
             newestContent = RenderNewest(a => texts[a]);
+            if (kept == 0) continue; // cut to nothing: a later cut made room, no "first 0" note
             if (longest.Pages > 0)
             {
                 var perPage = (double)full.Length / longest.Pages;
@@ -127,7 +128,7 @@ public static class ContextFitter
         {
             if (text.Contains(a.Name, StringComparison.OrdinalIgnoreCase)) return true;
             var bare = Path.GetFileNameWithoutExtension(a.Name);
-            if (bare.Length >= 4 && Regex.IsMatch(text, @"" + Regex.Escape(bare) + @"", RegexOptions.IgnoreCase)) return true;
+            if (bare.Length >= 4 && Regex.IsMatch(text, @"\b" + Regex.Escape(bare) + @"\b", RegexOptions.IgnoreCase)) return true;
         }
         return KindWords.TryGetValue(a.Kind, out var words)
             && words.Any(w => text.Contains(w, StringComparison.OrdinalIgnoreCase))
