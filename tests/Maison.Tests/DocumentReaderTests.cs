@@ -101,6 +101,7 @@ public class DocumentReaderTests
         Assert.Contains("Hello paragraph", r.Text);
         Assert.Contains("Another paragraph", r.Text);
         Assert.Contains("a\tb", r.Text);
+        Assert.Equal(0, r.Pages);
     }
 
     [Fact]
