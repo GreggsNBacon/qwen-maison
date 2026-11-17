@@ -129,4 +129,88 @@ public sealed class ContextFitterTests
         Assert.Empty(r.Messages[0].ImageFiles);
         Assert.Equal(new[] { "stored-b.png" }, r.Messages[2].ImageFiles);
     }
+
+    private const string TooBig = "This message is too big for the AI to read in one go. Try a shorter message or fewer files.";
+    private static readonly int Budget = 32768 - 8192 - ContextFitter.Estimate("sys");
+
+    [Fact]
+    public void Huge_text_only_message_is_too_large()
+    {
+        var c = new Conversation();
+        c.Messages.Add(Msg("user", new string('a', 200_000)));
+
+        var r = ContextFitter.Fit(c, "sys", 32768);
+
+        Assert.True(r.TooLarge);
+        Assert.Equal(new[] { TooBig }, r.Notes);
+    }
+
+    [Fact]
+    public void Two_big_documents_are_both_cut()
+    {
+        var c = new Conversation();
+        var m = Msg("user", "compare");
+        m.Attachments.Add(Doc("one.pdf", 100_000, 40));
+        m.Attachments.Add(Doc("two.pdf", 90_000, 30));
+        c.Messages.Add(m);
+
+        var r = ContextFitter.Fit(c, "sys", 32768);
+
+        Assert.False(r.TooLarge);
+        Assert.Equal(2, r.Notes.Count);
+        Assert.True(Total(r) <= Budget);
+    }
+
+    [Fact]
+    public void Forty_images_are_too_large()
+    {
+        var c = new Conversation();
+        var m = Msg("user", "look");
+        for (var i = 0; i < 40; i++)
+            m.Attachments.Add(new ChatAttachment { Id = "i" + i, Name = $"p{i}.png", Kind = "image", File = $"s{i}.png" });
+        c.Messages.Add(m);
+
+        var r = ContextFitter.Fit(c, "sys", 32768);
+
+        Assert.True(r.TooLarge);
+        Assert.Equal(new[] { TooBig }, r.Notes);
+    }
+
+    private static Conversation ImageChat(string newText)
+    {
+        var c = new Conversation();
+        var m1 = Msg("user", "look");
+        m1.Attachments.Add(new ChatAttachment { Id = "i1", Name = "a.png", Kind = "image", File = "stored-a.png" });
+        c.Messages.Add(m1);
+        c.Messages.Add(Msg("assistant", "nice"));
+        c.Messages.Add(Msg("user", newText));
+        return c;
+    }
+
+    [Fact]
+    public void Short_stem_does_not_count_as_a_reference()
+    {
+        var r = ContextFitter.Fit(ImageChat("a cat"), "sys", 32768);
+
+        Assert.Empty(r.Messages[0].ImageFiles);
+        Assert.Contains("[earlier: a.png]", r.Messages[0].Content);
+    }
+
+    [Fact]
+    public void Referred_older_image_is_sent_again()
+    {
+        var r = ContextFitter.Fit(ImageChat("what is in the image?"), "sys", 32768);
+
+        Assert.Equal(new[] { "stored-a.png" }, r.Messages[0].ImageFiles);
+    }
+
+    [Fact]
+    public void Empty_conversation_gives_empty_result()
+    {
+        var r = ContextFitter.Fit(new Conversation(), "sys", 32768);
+
+        Assert.Empty(r.Messages);
+        Assert.False(r.OlderDropped);
+        Assert.False(r.TooLarge);
+    }
 }

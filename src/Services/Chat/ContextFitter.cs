@@ -1,4 +1,5 @@
 using System.IO;
+using System.Text.RegularExpressions;
 using System.Text;
 
 namespace Maison.Services.Chat;
@@ -6,8 +7,8 @@ namespace Maison.Services.Chat;
 /// <summary>One message as it will be sent to the model. <see cref="ImageFiles"/> are attachment <c>File</c> names.</summary>
 public sealed record FitMessage(string Role, string Content, IReadOnlyList<string> ImageFiles);
 
-/// <summary>What to send, whether older history was left out, and notes to show the user.</summary>
-public sealed record FitResult(IReadOnlyList<FitMessage> Messages, bool OlderDropped, IReadOnlyList<string> Notes);
+/// <summary>What to send, whether older history was left out, and notes to show the user. <see cref="TooLarge"/> means the new message cannot fit even after cutting documents; do not send.</summary>
+public sealed record FitResult(IReadOnlyList<FitMessage> Messages, bool OlderDropped, IReadOnlyList<string> Notes, bool TooLarge = false);
 
 /// <summary>Decides which part of a conversation goes to the local model each turn, so Ollama never silently truncates.</summary>
 public static class ContextFitter
@@ -31,33 +32,50 @@ public static class ContextFitter
         var budget = contextTokens - reserve - Estimate(systemPrompt);
         var notes = new List<string>();
 
+        if (c.Messages.Count == 0) return new FitResult(new List<FitMessage>(), false, notes);
+
         var newest = c.Messages[^1];
         var earlier = c.Messages.Take(c.Messages.Count - 1).Where(m => m.Role != "note").ToList();
 
-        // Newest message: everything in full; if it alone is too big, cut its longest document.
+        // Newest message: everything in full; if too big, cut documents longest-first until it fits.
         var texts = newest.Attachments.Where(a => a.Kind != "image").ToDictionary(a => a, a => a.Text ?? "");
         var newestImages = ImageFiles(newest.Attachments);
-        var newestContent = Render(newest, a => a.Kind == "image" ? "" : texts[a]);
-        if (Cost(newestContent, newestImages.Count) > budget && texts.Count > 0)
+        string RenderNewest(Func<ChatAttachment, string> text) => Render(newest, a => a.Kind == "image" ? "" : text(a));
+        var newestContent = RenderNewest(a => texts[a]);
+        var fullContent = newestContent;
+        var cutNotes = new List<string>();
+        var cutDocs = new HashSet<ChatAttachment>();
+        while (Cost(newestContent, newestImages.Count) > budget)
         {
-            var longest = texts.OrderByDescending(kv => kv.Value.Length).First().Key;
+            var longest = texts.Where(kv => !cutDocs.Contains(kv.Key) && kv.Value.Length > 0)
+                .OrderByDescending(kv => kv.Value.Length).Select(kv => kv.Key).FirstOrDefault();
+            if (longest == null) break;
+            cutDocs.Add(longest);
             var full = texts[longest];
-            var others = Cost(Render(newest, a => a == longest || a.Kind == "image" ? "" : texts[a]), newestImages.Count);
+            texts[longest] = "";
+            var others = Cost(RenderNewest(a => texts[a]), newestImages.Count);
             var kept = Math.Clamp((int)((budget - others) * 3.5) - 8, 0, full.Length);
             texts[longest] = full[..kept];
-            newestContent = Render(newest, a => a.Kind == "image" ? "" : texts[a]);
+            newestContent = RenderNewest(a => texts[a]);
             if (longest.Pages > 0)
             {
                 var perPage = (double)full.Length / longest.Pages;
                 var k = (int)Math.Floor(kept / perPage);
-                notes.Add($"Only the first {k} of {longest.Pages} pages of {longest.Name} fit. Ask about a specific part to focus on it.");
+                cutNotes.Add($"Only the first {k} of {longest.Pages} pages of {longest.Name} fit. Ask about a specific part to focus on it.");
             }
             else
             {
-                var pct = full.Length == 0 ? 0 : (int)(kept * 100L / full.Length);
-                notes.Add($"Only the first {pct}% of {longest.Name} fit. Ask about a specific part to focus on it.");
+                var pct = (int)(kept * 100L / full.Length);
+                cutNotes.Add($"Only the first {pct}% of {longest.Name} fit. Ask about a specific part to focus on it.");
             }
         }
+
+        if (Cost(newestContent, newestImages.Count) > budget)
+        {
+            notes.Add("This message is too big for the AI to read in one go. Try a shorter message or fewer files.");
+            return new FitResult(new List<FitMessage> { new(newest.Role, fullContent, newestImages) }, false, notes, true);
+        }
+        notes.AddRange(cutNotes);
 
         var used = Cost(newestContent, newestImages.Count);
         var result = new List<FitMessage> { new(newest.Role, newestContent, newestImages) };
@@ -109,7 +127,7 @@ public static class ContextFitter
         {
             if (text.Contains(a.Name, StringComparison.OrdinalIgnoreCase)) return true;
             var bare = Path.GetFileNameWithoutExtension(a.Name);
-            if (bare.Length > 0 && text.Contains(bare, StringComparison.OrdinalIgnoreCase)) return true;
+            if (bare.Length >= 4 && Regex.IsMatch(text, @"" + Regex.Escape(bare) + @"", RegexOptions.IgnoreCase)) return true;
         }
         return KindWords.TryGetValue(a.Kind, out var words)
             && words.Any(w => text.Contains(w, StringComparison.OrdinalIgnoreCase))
