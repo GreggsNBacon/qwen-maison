@@ -108,6 +108,7 @@ public class DocumentReaderTests
     {
         var r = DocumentReader.Read("n.txt", new byte[] { 0xEF, 0xBB, 0xBF, (byte)'h', (byte)'i' });
         Assert.Equal("hi", r.Text);
+        Assert.Equal(0, r.Pages);
     }
 
     [Fact]
@@ -137,5 +138,45 @@ public class DocumentReaderTests
     {
         Assert.Equal("huge.pdf is bigger than 20 MB, which is too big to attach.",
             DocumentReader.Read("huge.pdf", new byte[20 * 1024 * 1024 + 1]).Problem);
+    }
+
+    /// <summary>A minimal PDF whose /Encrypt dictionary needs a password that the empty one doesn't satisfy.</summary>
+    private static byte[] EncryptedPdf()
+    {
+        var nl = new string((char)10, 1);
+        var hex32 = new string('A', 64);
+        var objs = new[]
+        {
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] >>",
+            $"<< /Filter /Standard /V 1 /R 2 /P -4 /O <{hex32}> /U <{hex32}> >>",
+        };
+        var sb = new System.Text.StringBuilder("%PDF-1.4" + nl);
+        var offsets = new List<int>();
+        for (int i = 0; i < objs.Length; i++) { offsets.Add(sb.Length); sb.Append($"{i + 1} 0 obj" + nl + objs[i] + nl + "endobj" + nl); }
+        int xref = sb.Length;
+        sb.Append($"xref{nl}0 {objs.Length + 1}{nl}0000000000 65535 f {nl}");
+        foreach (var o in offsets) sb.Append($"{o:D10} 00000 n {nl}");
+        var id = new string('B', 32);
+        sb.Append($"trailer{nl}<< /Size {objs.Length + 1} /Root 1 0 R /Encrypt 4 0 R /ID [<{id}> <{id}>] >>{nl}startxref{nl}{xref}{nl}%%EOF{nl}");
+        return System.Text.Encoding.ASCII.GetBytes(sb.ToString());
+    }
+
+    [Fact]
+    public void Password_protected_pdf_reports_problem()
+    {
+        Assert.Equal("locked.pdf is password-protected, so I can't read it.", DocumentReader.Read("locked.pdf", EncryptedPdf()).Problem);
+    }
+
+    [Fact]
+    public void Image_is_detected_by_content_not_extension()
+    {
+        Sta.Run(() =>
+        {
+            var r = DocumentReader.Read("image.bin", BigPng(100, 50));
+            Assert.Equal("image", r.Kind);
+            Assert.Null(r.Problem);
+        });
     }
 }

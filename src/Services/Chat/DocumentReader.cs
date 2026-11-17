@@ -12,7 +12,7 @@ namespace Maison.Services.Chat;
 /// <summary>What <see cref="DocumentReader.Read"/> made of an attached file: text, a downscaled picture, or a user-facing problem.</summary>
 /// <param name="Kind">"image" or "document".</param>
 /// <param name="Text">Document text (null for images and problems).</param>
-/// <param name="Pages">Page count for PDFs, 1 for other documents, 0 for images.</param>
+/// <param name="Pages">Page count for PDFs, 0 for everything else (the chat only mentions pages for PDFs).</param>
 /// <param name="ImageBytes">PNG or JPEG bytes after downscaling (images only).</param>
 /// <param name="Problem">Plain-language reason the file can't be used; names the file.</param>
 public sealed record ReadResult(string Kind, string? Text, int Pages, byte[]? ImageBytes, string? Problem);
@@ -36,7 +36,7 @@ public static class DocumentReader
         var ext = Path.GetExtension(name).ToLowerInvariant();
         try
         {
-            if (ext is ".png" or ".jpg" or ".jpeg" or ".webp" or ".gif" || (ext == "" && LooksLikeImage(data))) return ReadImage(name, data);
+            if (LooksLikeImage(data) || ext is ".png" or ".jpg" or ".jpeg" or ".webp" or ".gif") return ReadImage(name, data);
             if (ext == ".pdf") return ReadPdf(name, data);
             if (ext == ".docx") return ReadDocx(name, data);
             if (TextExtensions.Contains(ext)) return ReadText(data);
@@ -61,7 +61,7 @@ public static class DocumentReader
     private static ReadResult ReadText(byte[] data)
     {
         using var reader = new StreamReader(new MemoryStream(data), Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
-        return new ReadResult("document", reader.ReadToEnd(), 1, null, null);
+        return new ReadResult("document", reader.ReadToEnd(), 0, null, null);
     }
 
     private static ReadResult ReadPdf(string name, byte[] data)
@@ -88,7 +88,7 @@ public static class DocumentReader
                 foreach (var row in t.Elements<TableRow>())
                     sb.AppendLine(string.Join("\t", row.Elements<TableCell>().Select(c => c.InnerText)));
         }
-        return new ReadResult("document", sb.ToString().TrimEnd(), 1, null, null);
+        return new ReadResult("document", sb.ToString().TrimEnd(), 0, null, null);
     }
 
     private static ReadResult ReadImage(string name, byte[] data)
@@ -100,7 +100,9 @@ public static class DocumentReader
         if (longest > MaxSide)
         {
             double k = (double)MaxSide / longest;
-            src = new TransformedBitmap(src, new ScaleTransform(k, k));
+            // Whole-pixel sizes, clamped so rounding can't leave the longest side at 1569.
+            int w = Math.Clamp((int)Math.Round(src.PixelWidth * k), 1, MaxSide), h = Math.Clamp((int)Math.Round(src.PixelHeight * k), 1, MaxSide);
+            src = new TransformedBitmap(src, new ScaleTransform((double)w / src.PixelWidth, (double)h / src.PixelHeight));
         }
         src = new FormatConvertedBitmap(src, alpha ? PixelFormats.Bgra32 : PixelFormats.Bgr24, null, 0);
 
