@@ -40,7 +40,9 @@ public static class ContextFitter
         // Newest message: everything in full; if too big, cut documents longest-first until it fits.
         var texts = newest.Attachments.Where(a => a.Kind != "image").ToDictionary(a => a, a => a.Text ?? "");
         var newestImages = ImageFiles(newest.Attachments);
-        string RenderNewest(Func<ChatAttachment, string> text) => Render(newest, a => a.Kind == "image" ? "" : text(a));
+        var gone = new HashSet<ChatAttachment>();
+        string RenderNewest(Func<ChatAttachment, string> text) =>
+            Render(newest, a => a.Kind == "image" ? "" : gone.Contains(a) ? null : text(a), a => $"[{a.Name} didn't fit]");
         var newestContent = RenderNewest(a => texts[a]);
         var fullContent = newestContent;
         var cutNotes = new List<string>();
@@ -56,8 +58,14 @@ public static class ContextFitter
             var others = Cost(RenderNewest(a => texts[a]), newestImages.Count);
             var kept = Math.Clamp((int)((budget - others) * 3.5) - 8, 0, full.Length);
             texts[longest] = full[..kept];
+            if (kept == 0)
+            {
+                gone.Add(longest);
+                newestContent = RenderNewest(a => texts[a]);
+                cutNotes.Add($"{longest.Name} didn't fit at all. Send it on its own in a new message to ask about it.");
+                continue;
+            }
             newestContent = RenderNewest(a => texts[a]);
-            if (kept == 0) continue; // cut to nothing: a later cut made room, no "first 0" note
             if (longest.Pages > 0)
             {
                 var perPage = (double)full.Length / longest.Pages;
@@ -108,14 +116,14 @@ public static class ContextFitter
     private static int Cost(string content, int images) => Estimate(content) + ImageTokens * images;
 
     /// <summary>Message text plus its documents and links. <paramref name="textFor"/> gives a document's text, or null for a placeholder. Images add nothing here unless they are a placeholder.</summary>
-    private static string Render(ChatMessage m, Func<ChatAttachment, string?> textFor)
+    private static string Render(ChatMessage m, Func<ChatAttachment, string?> textFor, Func<ChatAttachment, string>? placeholder = null)
     {
         var sb = new StringBuilder(m.Text);
         foreach (var a in m.Attachments)
         {
             var text = textFor(a);
             if (text == null)
-                sb.Append("\n\n[earlier: ").Append(a.Name).Append(a.Pages > 0 ? $", {a.Pages} pages" : "").Append(']');
+                sb.Append("\n\n").Append(placeholder?.Invoke(a) ?? $"[earlier: {a.Name}{(a.Pages > 0 ? $", {a.Pages} pages" : "")}]");
             else if (a.Kind != "image")
                 sb.Append($"\n\n--- {a.Name} ---\n{text}\n--- end of {a.Name} ---");
         }

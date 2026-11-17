@@ -146,7 +146,7 @@ public sealed class ContextFitterTests
     }
 
     [Fact]
-    public void Two_big_documents_are_cut_until_they_fit()
+    public void Two_big_documents_each_get_a_note()
     {
         var c = new Conversation();
         var m = Msg("user", "compare");
@@ -157,8 +157,11 @@ public sealed class ContextFitterTests
         var r = ContextFitter.Fit(c, "sys", 32768);
 
         Assert.False(r.TooLarge);
-        var note = Assert.Single(r.Notes); // one.pdf is cut to nothing (no note); two.pdf is cut to fit
-        Assert.Contains("two.pdf", note);
+        Assert.Equal(2, r.Notes.Count);
+        Assert.Contains(r.Notes, n => n.StartsWith("one.pdf didn't fit at all."));
+        Assert.Matches(new Regex(@"^Only the first \d+ of 30 pages of two\.pdf fit\."), r.Notes.Single(n => n.Contains("two.pdf")));
+        Assert.Contains("[one.pdf didn't fit]", r.Messages[0].Content);
+        Assert.DoesNotContain("--- one.pdf ---", r.Messages[0].Content);
         Assert.True(Total(r) <= Budget);
     }
 
