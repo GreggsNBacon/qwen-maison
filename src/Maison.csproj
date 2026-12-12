@@ -42,6 +42,11 @@
     <PackageReference Include="PdfPig" Version="0.1.16" />
     <PackageReference Include="QRCoder" Version="1.6.0" />
     <PackageReference Include="WPF-UI" Version="4.3.0" />
+    <!-- local speech-to-text for the chat's microphone button (MIT; CPU runtime only) -->
+    <PackageReference Include="Whisper.net" Version="1.9.1" />
+    <!-- Its own build targets are switched off: they put the native DLLs in runtimes\ where a single-file exe can't be found
+         by Whisper.net. The win-x64 DLLs are embedded below instead and Speech.cs unpacks them (see PrepareNative). -->
+    <PackageReference Include="Whisper.net.Runtime" Version="1.9.1" GeneratePathProperty="true" ExcludeAssets="build" />
   </ItemGroup>
 
   <ItemGroup>
@@ -51,6 +56,8 @@
     <!-- xterm.js (MIT) for the in-app terminal; served offline from the exe -->
     <EmbeddedResource Include="Assets\terminal\*.js;Assets\terminal\*.css" LogicalName="terminal/%(Filename)%(Extension)" />
     <EmbeddedResource Include="Assets\airllm\sidecar.py" LogicalName="airllm/sidecar.py" />
+    <!-- whisper.cpp native CPU runtime (MIT), unpacked on first use by Speech.cs -->
+    <EmbeddedResource Include="$(PkgWhisper_net_Runtime)\build\win-x64\*.dll" LogicalName="whisper/%(Filename)%(Extension)" Condition="'$(PkgWhisper_net_Runtime)' != ''" />
     <!-- phone web portal pages -->
     <EmbeddedResource Include="Assets\portal\*.html;Assets\portal\*.png" LogicalName="portal/%(Filename)%(Extension)" />
   </ItemGroup>
