@@ -57,6 +57,7 @@ public partial class MainWindow : FluentWindow, IShell
         SettingsPage.Shell = this;
         PoolPage.Shell = this;
         VersionText.Text = "v" + AppInfo.Version;
+        StartChat();
         TitleVersion.Text = "v" + AppInfo.Version;
         if (Environment.GetCommandLineArgs().All(a => a != "--selftest"))
         {
@@ -137,6 +138,7 @@ public partial class MainWindow : FluentWindow, IShell
                 return;
             }
             TerminalsPage.CloseAll();
+            Services.Chat.ChatService.Stop();
             Notifier.Dispose();
             await WebPortal.StopAsync();
         };
@@ -321,7 +323,7 @@ public partial class MainWindow : FluentWindow, IShell
         _page = page;
         var pages = new (string Key, FrameworkElement View, Wpf.Ui.Controls.Button Nav)[]
         {
-            ("dashboard", DashboardPage, NavDashboard), ("terminals", TerminalsPage, NavTerminals), ("models", ModelsPage, NavModels),
+            ("dashboard", DashboardPage, NavDashboard), ("chat", ChatHost, NavChat), ("terminals", TerminalsPage, NavTerminals), ("models", ModelsPage, NavModels),
             ("setup", SetupPage, NavSetup), ("system", SystemPage, NavSystem), ("extensions", ExtensionsPage, NavExtensions),
             ("settings", SettingsPage, NavSettings), ("pool", PoolPage, NavPool),
         };
@@ -494,9 +496,6 @@ public partial class MainWindow : FluentWindow, IShell
                     sb.Append($"\n# maison's settings file tells Qwen Code: contextWindowSize {p.Ctx}, max_tokens {p.OutputTokens}, autoCompactThreshold {p.O.QwenCompactThreshold:0.##}. Your ~/.qwen/settings.json isn't changed.");
                 var web = Launcher.QwenMcpServers(p.O).Keys.ToList();
                 if (web.Count > 0) sb.Append($"\n# Web tools for this session (same settings file): {string.Join(", ", web)}.");
-                break;
-            default:
-                sb.Append(Launcher.ChatCommand(p));
                 break;
         }
         return sb.ToString();
@@ -694,10 +693,8 @@ public partial class MainWindow : FluentWindow, IShell
             b.IsEnabled = !remote;
             b.ToolTip = remote ? "The AI runs on your AI pool: set up or fix its PCs on the Pool page" : b.Tag;
         }
-        bool noChat = remote && !SystemProbe.OllamaInstalled;
-        BtnChat.Tag ??= BtnChat.ToolTip;
-        BtnChat.IsEnabled = !noChat;
-        BtnChat.ToolTip = noChat ? "Chat uses the ollama command, which isn't installed on this PC. Use Qwen Code or Claude Code, or install Ollama from Setup." : BtnChat.Tag;
+        _aiUp = running;
+        ChatStatusMayHaveChanged();
 
         var top = _loaded.FirstOrDefault();
         MLoaded.Text = top?.Name ?? "None";
@@ -708,6 +705,7 @@ public partial class MainWindow : FluentWindow, IShell
     private void ShowStats(StatsSnapshot s)
     {
         _stats = s;
+        ChatStatusMayHaveChanged();
         if (WindowState == WindowState.Minimized || _page != "dashboard") return;
 
         GCpu.Value = s.CpuPercent;
@@ -854,9 +852,8 @@ public partial class MainWindow : FluentWindow, IShell
 
     private async void Claude_Click(object sender, RoutedEventArgs e) => await WithBusy(() => LaunchKindAsync("claude", Target));
     private async void Qwen_Click(object sender, RoutedEventArgs e) => await WithBusy(() => LaunchKindAsync("qwen", Target));
-    private async void Chat_Click(object sender, RoutedEventArgs e) => await WithBusy(() => LaunchKindAsync("chat", Target));
 
-    /// <summary>Builds and launches a Claude Code / Qwen Code / Chat session with the current Dashboard selection.</summary>
+    /// <summary>Builds and launches a Claude Code / Qwen Code session with the current Dashboard selection.</summary>
     public async Task<TermSession?> LaunchKindAsync(string kind, string target)
     {
         if (kind == "shell")
@@ -866,12 +863,12 @@ public partial class MainWindow : FluentWindow, IShell
         }
         var spec = await BuildSpecAsync(kind);
         if (spec is null) return null;
-        var what = kind switch { "claude" => "Claude Code", "qwen" => "Qwen Code", _ => "Chat" };
+        var what = kind == "claude" ? "Claude Code" : "Qwen Code";
         MarkUsed(BaseMain);
         return (await LaunchAsync(spec, kind, what, Launcher.EffectiveModel(BaseMain, ContextSize), target))?.Session;
     }
 
-    /// <summary>The session spec for Claude Code / Qwen Code / Chat with the current selection (null if something is missing).</summary>
+    /// <summary>The session spec for Claude Code / Qwen Code with the current selection (null if something is missing).</summary>
     public async Task<Launcher.Session?> BuildSpecAsync(string kind)
     {
         if (!await EnsureReadyAsync()) return null;
@@ -880,7 +877,7 @@ public partial class MainWindow : FluentWindow, IShell
         var p = await PlanAsync();
         var main = p.Main;
         var folder = WorkingFolder;
-        if (OllamaClient.IsRemote && kind != "chat")   // its own address on the pool relay, so its requests stay together
+        if (OllamaClient.IsRemote)   // its own address on the pool relay, so its requests stay together
             p = p with { Url = Services.Pool.PoolRelay.SessionUrl(Services.Pool.PoolRelay.Register(kind, $"{(kind == "claude" ? "Claude Code" : "Qwen Code")} · {main}")) };
         Log($"{kind}: context {p.Ctx:N0} tokens, replies up to {p.OutputTokens:N0}");
         return kind switch
@@ -888,7 +885,7 @@ public partial class MainWindow : FluentWindow, IShell
             "claude" => new($"Claude Code · {main}", folder, Launcher.ClaudeEnv(p),
                 ["Remove-Item Env:ANTHROPIC_API_KEY -ErrorAction SilentlyContinue"], Launcher.ClaudeCommand(p)),
             "qwen" => new($"Qwen Code · {main}", folder, Launcher.QwenEnv(p, Launcher.WriteQwenSettings(p)), null, Launcher.QwenCommand(p)),
-            _ => new($"Chat · {main}", folder, Launcher.ChatEnv(), null, Launcher.ChatCommand(p)),
+            _ => null,
         };
     }
 
@@ -1126,7 +1123,7 @@ public partial class MainWindow : FluentWindow, IShell
         return IntPtr.Zero;
     }
 
-    public void ApplyTerminalTheme() { TerminalsPage.ApplyTheme(); SimplePage.ApplyTheme(); }
+    public void ApplyTerminalTheme() => TerminalsPage.ApplyTheme();
     public void SelectSession(TermSession s) => TerminalsPage.Select(s);
 
     public string CurrentStatusSummary => ServerPillText.Text;
@@ -1190,7 +1187,7 @@ public partial class MainWindow : FluentWindow, IShell
         Directory.CreateDirectory(dir);
         await Task.Delay(7000);   // first stats sample + gauge animation
         Snap(Path.Combine(dir, "dashboard.png"));
-        foreach (var page in new[] { "models", "setup", "system", "extensions", "settings", "pool", "terminals" })
+        foreach (var page in new[] { "chat", "models", "setup", "system", "extensions", "settings", "pool", "terminals" })
         {
             Navigate(page);
             await Task.Delay(3000);

@@ -149,11 +149,6 @@ public sealed class LaunchOptions
     public string QwenExtraArgs { get; set; } = "";
     public string QwenExtraEnv { get; set; } = "";
 
-    // Chat (ollama run)
-    public bool ChatVerbose { get; set; }
-    /// <summary>"default", "on" or "off" (ollama run --think).</summary>
-    public string ChatThink { get; set; } = "default";
-    public string ChatExtraArgs { get; set; } = "";
 }
 
 /// <summary>An AI PC this PC has paired with (client side).</summary>
@@ -213,6 +208,13 @@ public sealed class AppConfig
 
     /// <summary>Look for a newer maison on GitHub at start-up and once a day.</summary>
     public bool CheckForUpdates { get; set; } = true;
+
+    // Chat
+    /// <summary>"small", "normal" or "large".</summary>
+    public string ChatTextSize { get; set; } = "normal";
+    /// <summary>Open links found in a message and give the page's text to the AI.</summary>
+    public bool ChatReadLinks { get; set; } = true;
+    public bool ChatSidebarOpen { get; set; }
 
     // Big models (AirLLM, opt-in)
     /// <summary>Big models are switched on: the private Python environment is installed and Chat may use them.</summary>

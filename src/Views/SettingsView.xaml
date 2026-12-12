@@ -28,6 +28,18 @@
           <TextBlock Text="Used for buttons, toggles, selections and highlights. Purple matches the maison logo." Style="{StaticResource Sub}" />
           <WrapPanel x:Name="AccentPanel" />
 
+          <TextBlock Text="Chat" Style="{StaticResource H}" Margin="0,18,0,4" />
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Text="Text size" VerticalAlignment="Center" Margin="0,0,10,0" />
+            <ComboBox x:Name="ChatSize" Width="130" SelectionChanged="ChatSize_Changed">
+              <ComboBoxItem Content="Small" Tag="small" />
+              <ComboBoxItem Content="Normal" Tag="normal" />
+              <ComboBoxItem Content="Large" Tag="large" />
+            </ComboBox>
+          </StackPanel>
+          <ui:ToggleSwitch x:Name="ChatLinks" Content="Read links I paste" Margin="0,10,0,0" Click="ChatLinks_Click"
+                           ToolTip="When on, maison opens links in your messages and gives the page's text to the AI. The page is fetched from the internet; your message isn't sent anywhere." />
+
           <TextBlock Text="Terminal colours" Style="{StaticResource H}" Margin="0,18,0,4" />
           <TextBlock Text="Applies to every terminal tab, pop-out window and the phone portal right away." Style="{StaticResource Sub}" />
           <WrapPanel x:Name="ThemePanel" />
@@ -69,7 +81,7 @@
             </Grid.ColumnDefinitions>
             <StackPanel>
               <TextBlock Text="Start commands" Style="{StaticResource H}" />
-              <TextBlock Text="What maison runs when you start Claude Code, Qwen Code or Chat. Model, context window, folder and permissions come from the Dashboard; everything else is here. The preview shows the exact command."
+              <TextBlock Text="What maison runs when you start Claude Code or Qwen Code. Model, context window, folder and permissions come from the Dashboard; everything else is here. The preview shows the exact command."
                          Style="{StaticResource Sub}" />
             </StackPanel>
             <ui:Button Grid.Column="1" Content="Reset to defaults" Icon="{ui:SymbolIcon ArrowReset24}" VerticalAlignment="Top" Click="ResetLaunch_Click"
@@ -136,20 +148,6 @@
                 <TextBlock Text="Extra environment variables (one KEY=value per line)" Style="{StaticResource SectionLabel}" Margin="0,12,0,4" />
                 <TextBox x:Name="LQwenEnv" AcceptsReturn="True" Height="70" FontFamily="Cascadia Mono, Consolas" VerticalScrollBarVisibility="Auto" TextChanged="Launch_Changed"
                          ToolTip="Set for this session only. Overrides maison's own values with the same name. Lines starting with # are ignored." />
-              </StackPanel>
-            </TabItem>
-            <TabItem Header="Chat" Tag="chat">
-              <StackPanel Margin="4,12,4,4">
-                <ui:ToggleSwitch x:Name="LChatVerbose" Content="Show speed after each reply (--verbose)" Click="Launch_Changed"
-                                 ToolTip="ollama run prints tokens/s and timings after every answer" />
-                <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
-                  <TextBlock Text="Thinking" VerticalAlignment="Center" Margin="0,0,10,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                  <ComboBox x:Name="LChatThink" Width="170" SelectionChanged="Launch_Changed"
-                            ToolTip="Model default, always think (--think=true), or answer straight away (--think=false)" />
-                </StackPanel>
-                <TextBlock Text="Extra arguments" Style="{StaticResource SectionLabel}" Margin="0,14,0,4" />
-                <ui:TextBox x:Name="LChatArgs" PlaceholderText="e.g. --hidethinking" FontFamily="Cascadia Mono, Consolas" TextChanged="Launch_Changed"
-                            ToolTip="Added to the end of the ollama run command, exactly as typed" />
               </StackPanel>
             </TabItem>
           </TabControl>

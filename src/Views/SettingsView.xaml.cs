@@ -43,6 +43,8 @@ public partial class SettingsView : UserControl
         LoadLaunch();
         AutoUpdateCheck.IsChecked = _c.CheckForUpdates;
         AutoUpdateInstall.IsChecked = _c.AutoUpdateMaison;
+        ChatLinks.IsChecked = _c.ChatReadLinks;
+        ChatSize.SelectedIndex = _c.ChatTextSize switch { "small" => 0, "large" => 2, _ => 1 };
         RefreshBig();
         RefreshAutoStart();
         if (UpdateState.Text.Length == 0) UpdateState.Text = $"This is maison {AppInfo.Version}.";
@@ -180,6 +182,22 @@ public partial class SettingsView : UserControl
         RefreshAutoStart();
     }
 
+    // ------------------------------------------------------------------ chat
+
+    private void ChatSize_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading || ChatSize.SelectedItem is not ComboBoxItem { Tag: string size }) return;
+        _c.ChatTextSize = size;
+        _c.Save();
+        Services.Chat.ChatService.RaiseChanged();
+    }
+
+    private void ChatLinks_Click(object sender, RoutedEventArgs e)
+    {
+        _c.ChatReadLinks = ChatLinks.IsChecked == true;
+        _c.Save();
+    }
+
     // ------------------------------------------------------------------ updates
 
     private void AutoUpdate_Click(object sender, RoutedEventArgs e)
@@ -220,10 +238,6 @@ public partial class SettingsView : UserControl
         LQwenTimeout.Value = o.QwenTimeoutSeconds;
         LQwenArgs.Text = o.QwenExtraArgs;
         LQwenEnv.Text = o.QwenExtraEnv;
-        LChatVerbose.IsChecked = o.ChatVerbose;
-        if (LChatThink.Items.Count == 0) foreach (var (_, label) in ThinkChoices) LChatThink.Items.Add(label);
-        LChatThink.SelectedIndex = Math.Max(0, Array.FindIndex(ThinkChoices, t => t.Key == o.ChatThink));
-        LChatArgs.Text = o.ChatExtraArgs;
     }
 
     private void Launch_Changed(object sender, RoutedEventArgs e)
@@ -246,9 +260,6 @@ public partial class SettingsView : UserControl
         o.QwenTimeoutSeconds = (int)(LQwenTimeout.Value ?? 600);
         o.QwenExtraArgs = LQwenArgs.Text.Trim();
         o.QwenExtraEnv = LQwenEnv.Text;
-        o.ChatVerbose = LChatVerbose.IsChecked == true;
-        o.ChatThink = ThinkChoices[Math.Max(0, LChatThink.SelectedIndex)].Key;
-        o.ChatExtraArgs = LChatArgs.Text.Trim();
         _c.Save();
         UpdatePreview();
         Shell.UpdateCommands();
@@ -301,7 +312,7 @@ public partial class SettingsView : UserControl
                 Appearance = selected ? ControlAppearance.Primary : ControlAppearance.Secondary,
                 ToolTip = string.IsNullOrEmpty(hex) ? "Follow your Windows accent colour" : $"{name} ({hex})",
             };
-            b.Click += (_, _) => { _c.Accent = name; _c.Save(); Theming.ApplyAccent(name); BuildSwatches(); };
+            b.Click += (_, _) => { _c.Accent = name; _c.Save(); Theming.ApplyAccent(name); BuildSwatches(); Services.Chat.ChatService.RaiseChanged(); };
             AccentPanel.Children.Add(b);
         }
 

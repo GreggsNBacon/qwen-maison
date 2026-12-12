@@ -589,6 +589,77 @@
     }
   }
 
+  // ------------------------------------------------------------------ voice
+  // Records, downsamples to 16 kHz mono WAV here, and sends it to the PC for local speech recognition.
+  (function () {
+    var NO_MIC = "This browser won't let maison use the microphone here." +
+      (MODE === 'ws' ? ' Phones only allow it on a trusted (HTTPS) address; see Settings \u2192 Web portal \u2192 HTTPS certificate.' : '');
+    var rec = null, starting = false, note = null;
+    var btn = $('btn-mic');
+
+    function say(text) { $('foot-voice').textContent = text || ''; $('foot-voice').hidden = !text; }
+
+    function wav(chunks, rate) {
+      var n = chunks.reduce(function (a, c) { return a + c.length; }, 0), all = new Float32Array(n), at = 0;
+      chunks.forEach(function (c) { all.set(c, at); at += c.length; });
+      var step = rate / 16000, out = Math.floor(n / step), view = new DataView(new ArrayBuffer(44 + out * 2));
+      function str(o, t) { for (var i = 0; i < t.length; i++) view.setUint8(o + i, t.charCodeAt(i)); }
+      str(0, 'RIFF'); view.setUint32(4, 36 + out * 2, true); str(8, 'WAVEfmt '); view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true); view.setUint16(22, 1, true); view.setUint32(24, 16000, true); view.setUint32(28, 32000, true);
+      view.setUint16(32, 2, true); view.setUint16(34, 16, true); str(36, 'data'); view.setUint32(40, out * 2, true);
+      for (var i = 0; i < out; i++) {   // average the source samples that fall into each 16 kHz sample
+        var from = Math.floor(i * step), to = Math.min(n, Math.floor((i + 1) * step)), sum = 0;
+        for (var j = from; j < to; j++) sum += all[j];
+        var v = Math.max(-1, Math.min(1, to > from ? sum / (to - from) : all[from] || 0));
+        view.setInt16(44 + i * 2, v < 0 ? v * 0x8000 : v * 0x7fff, true);
+      }
+      var bytes = new Uint8Array(view.buffer), bin = '';
+      for (var k = 0; k < bytes.length; k += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(k, k + 0x8000));
+      return btoa(bin);
+    }
+
+    function stop() {
+      if (!rec) return;
+      var r = rec; rec = null;
+      clearTimeout(r.cap);
+      r.node.disconnect(); r.source.disconnect();
+      r.stream.getTracks().forEach(function (t) { t.stop(); });
+      var rate = r.ctx.sampleRate;
+      r.ctx.close();
+      btn.classList.remove('rec'); btn.title = 'Speak';
+      if (!r.chunks.length) { say(''); return; }
+      say('Writing down what you said\u2026');
+      send({ t: 'voice', wav: wav(r.chunks, rate) });
+    }
+
+    function start() {
+      if (starting) return;
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { addTransient(NO_MIC, 'info'); return; }
+      starting = true;
+      navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+        starting = false;
+        var ctx = new (window.AudioContext || window.webkitAudioContext)();
+        var source = ctx.createMediaStreamSource(stream), node = ctx.createScriptProcessor(4096, 1, 1), chunks = [];
+        node.onaudioprocess = function (e) { chunks.push(new Float32Array(e.inputBuffer.getChannelData(0))); };
+        source.connect(node); node.connect(ctx.destination);
+        rec = { stream: stream, ctx: ctx, source: source, node: node, chunks: chunks, cap: setTimeout(stop, 120000) };
+        btn.classList.add('rec'); btn.title = 'Stop';
+        say('Listening\u2026 tap the microphone again when you\u2019re done.');
+      }).catch(function () { starting = false; addTransient(NO_MIC, 'info'); });
+    }
+
+    window.maisonVoice = {
+      toggle: function () { if (rec) stop(); else start(); },
+      onHost: function (m) {
+        if (m.state === 'downloading') { say('Downloading the speech model (about 150 MB, once)\u2026 ' + Math.round((m.progress || 0) * 100) + '%'); return; }
+        say('');
+        if (m.state === 'text' && m.text) { var inp = $('input'); inp.value = (inp.value ? inp.value + ' ' : '') + m.text; autoGrow(); updateComposer(); inp.focus(); }
+        else if (m.state === 'error') addTransient(m.text || 'Voice input failed.', 'info');
+      }
+    };
+    btn.hidden = false;
+  })();
+
   // ------------------------------------------------------------------ boot
   window.maisonTest = {
     get ready() { return !!status && helloDone; },

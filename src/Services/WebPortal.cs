@@ -1,3 +1,4 @@
+using Maison.Services.Chat;
 using System.IO;
 using System.Net;
 using System.Net.WebSockets;
@@ -169,7 +170,7 @@ public static class WebPortal
             h["Referrer-Policy"] = "no-referrer";
             h["Cache-Control"] = "no-store";
             h["Strict-Transport-Security"] = "max-age=31536000";
-            h["Content-Security-Policy"] = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' wss:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
+            h["Content-Security-Policy"] = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' wss:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
             await next();
         });
 
@@ -227,7 +228,8 @@ public static class WebPortal
             return Results.Json(new { ok = true });
         });
 
-        app.MapGet("/", (HttpContext ctx) => Authed(ctx) is null ? Results.Redirect("/login") : Results.Content(Page("index.html"), "text/html; charset=utf-8"));
+        app.MapGet("/", (HttpContext ctx) => Authed(ctx) is null ? Results.Redirect("/login") : Results.Content(ChatPage.Build("ws"), "text/html; charset=utf-8"));
+        app.MapGet("/pc", (HttpContext ctx) => Authed(ctx) is null ? Results.Redirect("/login") : Results.Content(Page("index.html"), "text/html; charset=utf-8"));
 
         app.MapGet("/api/state", async (HttpContext ctx) =>
         {
@@ -239,7 +241,7 @@ public static class WebPortal
         {
             if (Authed(ctx) is null) return Results.Unauthorized();
             if (!SameOrigin(ctx) || !ctx.Request.Headers.ContainsKey("X-Maison")) return Results.StatusCode(403);
-            if (kind is not ("claude" or "qwen" or "chat" or "shell")) return Results.BadRequest();
+            if (kind is not ("claude" or "qwen" or "shell")) return Results.BadRequest();
             var s = await UiAsync(async () => MainWindow.Instance is { } w ? await w.LaunchKindAsync(kind, Launcher.TargetApp) : null);
             return s is null ? Results.Json(new { ok = false, error = "Could not start — check the app's Dashboard." }) : Results.Json(new { ok = true, id = s.Id });
         });
@@ -267,6 +269,15 @@ public static class WebPortal
             if (TerminalHub.Find(id) is not { } s) { ctx.Response.StatusCode = 404; return; }
             using var ws = await ctx.WebSockets.AcceptWebSocketAsync();
             await PumpAsync(ws, s, ctx.RequestAborted);
+        });
+
+        app.Map("/ws/chat", async (HttpContext ctx) =>
+        {
+            if (!ctx.WebSockets.IsWebSocketRequest) { ctx.Response.StatusCode = 400; return; }
+            if (Authed(ctx) is null || !SameOrigin(ctx)) { ctx.Response.StatusCode = 403; return; }
+            if (ChatService.LinkFactory is not { } make) { ctx.Response.StatusCode = 503; return; }
+            using var ws = await ctx.WebSockets.AcceptWebSocketAsync();
+            await ChatPumpAsync(ws, make, ctx.RequestAborted);
         });
 
         return app;
@@ -406,6 +417,65 @@ public static class WebPortal
         }
     }
 
+    /// <summary>The largest message a phone may send: a chat message with its attached files, base64-encoded.</summary>
+    private const int MaxChatMessage = 30 * 1024 * 1024;
+
+    /// <summary>One phone's chat. Unlike a terminal nothing may be dropped, so a phone that can't keep up is disconnected instead.</summary>
+    private static async Task ChatPumpAsync(WebSocket ws, Func<Action<string>, ChatLink> make, CancellationToken ct)
+    {
+        var outbox = Channel.CreateUnbounded<string>();
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        using var link = make(json =>
+        {
+            outbox.Writer.TryWrite(json);
+            if (outbox.Reader.Count > 5000) cts.Cancel();
+        });
+        void Refresh() { link.PushTheme(); link.PushStatus(); }
+        ChatService.Changed += Refresh;
+
+        var sender = Task.Run(async () =>
+        {
+            try
+            {
+                await foreach (var msg in outbox.Reader.ReadAllAsync(cts.Token))
+                    await ws.SendAsync(Encoding.UTF8.GetBytes(msg), WebSocketMessageType.Text, true, cts.Token);
+            }
+            catch { /* closed */ }
+        });
+
+        var buf = new byte[64 * 1024];
+        var incoming = new MemoryStream();
+        try
+        {
+            while (ws.State == WebSocketState.Open && !cts.IsCancellationRequested)
+            {
+                var r = await ws.ReceiveAsync(buf, cts.Token);
+                if (r.MessageType == WebSocketMessageType.Close) break;
+                incoming.Write(buf, 0, r.Count);
+                if (incoming.Length > MaxChatMessage) break;
+                if (!r.EndOfMessage) continue;
+                var text = Encoding.UTF8.GetString(incoming.GetBuffer(), 0, (int)incoming.Length);
+                incoming = new MemoryStream();
+                link.Receive(text);
+            }
+        }
+        catch { /* disconnected */ }
+        finally
+        {
+            ChatService.Changed -= Refresh;
+            cts.Cancel();
+            outbox.Writer.TryComplete();
+            try { await sender; } catch { }
+            if (ws.State is WebSocketState.Open or WebSocketState.CloseReceived)
+                try
+                {
+                    using var t = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+                    await ws.CloseAsync(WebSocketCloseStatus.NormalClosure, "", t.Token);
+                }
+                catch { }
+        }
+    }
+
     private static string TermPage(TermSession s)
     {
         var title = WebUtility.HtmlEncode(s.Spec.Title);
@@ -422,7 +492,7 @@ public static class WebPortal
             #wrap { top: 50px !important; bottom: 52px !important; left: 6px !important; right: 4px !important; }
             """;
         var body = $$"""
-            <div id="bar"><a href="/">‹ maison</a><span class="t">{{title}}</span></div>
+            <div id="bar"><a href="/pc">‹ maison</a><span class="t">{{title}}</span></div>
             <div id="keys">
               <button data-k="\u001b">Esc</button><button data-k="\t">Tab</button><button data-k="\u0003">Ctrl+C</button>
               <button data-k="\u001b[A">↑</button><button data-k="\u001b[B">↓</button><button data-k="\u001b[D">←</button><button data-k="\u001b[C">→</button>

@@ -30,6 +30,6 @@ public interface IShell
     Task SetUsePoolAsync(bool on);
     /// <summary>Puts this PC's own Ollama in the pool (or takes it out), and updates every switch that shows it.</summary>
     Task SetIncludeThisPcAsync(bool on);
-    /// <summary>The PowerShell maison would run for "claude", "qwen" or "chat" with the current selection and options.</summary>
+    /// <summary>The PowerShell maison would run for "claude" or "qwen" with the current selection and options.</summary>
     string StartCommandPreview(string kind);
 }

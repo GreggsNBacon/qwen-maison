@@ -62,7 +62,7 @@ public sealed class ChatViewer : Grid, IDisposable
         };
         _web.CoreWebView2.NavigationStarting += (_, e) =>
         {
-            if (e.Uri.StartsWith("data:", StringComparison.OrdinalIgnoreCase) || e.Uri.StartsWith("about:", StringComparison.OrdinalIgnoreCase)) return;
+            if (e.Uri.StartsWith(Origin, StringComparison.OrdinalIgnoreCase)) return;
             e.Cancel = true;
             if (e.IsUserInitiated) OpenInBrowser(e.Uri);
         };
@@ -72,7 +72,32 @@ public sealed class ChatViewer : Grid, IDisposable
         {
             try { _link?.Receive(e.WebMessageAsJson); } catch { /* malformed message */ }
         };
-        _web.NavigateToString(ChatPage.Build("webview"));
+        // Served from a made-up https host rather than NavigateToString: the microphone needs a secure origin.
+        var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Maison", "chatpage");
+        Directory.CreateDirectory(folder);
+        WritePage(Path.Combine(folder, "chat.html"), ChatPage.Build("webview"));
+        _web.CoreWebView2.SetVirtualHostNameToFolderMapping(Host, folder, CoreWebView2HostResourceAccessKind.DenyCors);
+        _web.CoreWebView2.PermissionRequested += (_, e) =>
+        {
+            e.State = e.PermissionKind == CoreWebView2PermissionKind.Microphone && e.Uri.StartsWith(Origin, StringComparison.OrdinalIgnoreCase)
+                ? CoreWebView2PermissionState.Allow : CoreWebView2PermissionState.Deny;
+            e.Handled = true;
+        };
+        _web.CoreWebView2.Navigate(Origin + "chat.html");
+    }
+
+    private const string Host = "chat.maison.internal";
+    private const string Origin = "https://" + Host + "/";
+
+    /// <summary>Another viewer may be reading the same file, so only rewrite it when it would differ.</summary>
+    private static void WritePage(string file, string html)
+    {
+        try
+        {
+            if (File.Exists(file) && File.ReadAllText(file) == html) return;
+            File.WriteAllText(file, html);
+        }
+        catch (IOException) { /* in use by another viewer with the same content */ }
     }
 
     private static void OpenInBrowser(string uri)

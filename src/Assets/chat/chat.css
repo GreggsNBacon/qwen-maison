@@ -151,6 +151,7 @@ details.think .tt { white-space: pre-wrap; margin-top: 6px; }
 #btn-send.stop { background: var(--panel2); color: var(--text); border: 1px solid var(--line); }
 #btn-mic.rec { color: #ff6b63; animation: pulse 1.2s infinite; }
 @keyframes pulse { 50% { opacity: .45; } }
+.foot-voice { text-align: center; color: var(--accent); font-size: .8em; padding: 6px 0 0; }
 #footer { text-align: center; color: var(--muted); font-size: .75em; padding: 6px 0 0; }
 
 /* ---- menus and dialogs ---- */

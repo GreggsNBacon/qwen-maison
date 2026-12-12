@@ -2,23 +2,22 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
-using Maison.Controls;
+using Maison.Services.AirLlm;
+using Maison.Services.Chat;
 using Maison.Models;
 using Maison.Services;
 
 namespace Maison.Views;
 
 /// <summary>
-/// The simple view: a Start button that runs the real setup steps with friendly messages, then one tick,
-/// four plain stats and a Qwen Code terminal. The full app is one toggle away.
+/// The simple view: a Start button that runs the real setup steps with friendly messages, then the chat.
+/// The full app (terminals, Claude Code, Qwen Code, models) is one toggle away.
 /// </summary>
 public partial class SimpleView : UserControl
 {
     public MainWindow Shell { get; set; } = null!;
 
     private readonly DispatcherTimer _tick = new() { Interval = TimeSpan.FromMilliseconds(300) };
-    private TerminalViewer? _viewer;
-    private TermSession? _session;
     private bool _checking, _settingUp;
     private SetupStep? _shownStep;
     private DateTime _stepShownAt;
@@ -30,8 +29,6 @@ public partial class SimpleView : UserControl
     {
         InitializeComponent();
         _tick.Tick += (_, _) => ShowProgress();
-        StatsService.Updated += s => Dispatcher.BeginInvoke(() => { if (IsVisible) ShowStats(s); });
-        TerminalHub.Changed += () => Dispatcher.BeginInvoke(() => { if (IsVisible && _session is not null && !TerminalHub.Sessions.Contains(_session)) DetachTerminal(); });
     }
 
     // ------------------------------------------------------------------ friendly messages, one set per real step
@@ -59,10 +56,11 @@ public partial class SimpleView : UserControl
         await CheckAsync();
     }
 
-    /// <summary>What's missing before Qwen can run (empty = ready). Starts the server quietly if that's all it needs.</summary>
+    /// <summary>What's missing before Chat can answer (empty = ready). Starts the server quietly if that's all it needs.</summary>
     private async Task<List<string>> MissingAsync()
     {
         var missing = new List<string>();
+        if (AirLlm.ChatActive) return missing;   // a big model is picked: it needs neither Ollama nor Qwen Code
         bool remote = OllamaClient.IsRemote;
         if (!remote && (!SystemProbe.OllamaInstalled || !SystemProbe.RuntimeOk)) missing.Add("the AI engine (Ollama)");
         bool running = await OllamaClient.GetVersionAsync(remote ? 4 : 2) is not null;
@@ -84,7 +82,8 @@ public partial class SimpleView : UserControl
             catch { missing.Add("a Qwen model"); }
         }
         else if (!remote && missing.Count == 1 && missing[0].Contains("engine")) missing.Add("a Qwen model");
-        if (Installer.QwenPath is null) missing.Add("Qwen Code");
+        // Chat doesn't need Qwen Code, so it only counts while there's setting up to do anyway.
+        if (missing.Count > 0 && Installer.QwenPath is null) missing.Add("Qwen Code");
         return missing;
     }
 
@@ -170,7 +169,7 @@ public partial class SimpleView : UserControl
             Shell.Log("Simple view: setup finished");
             Overall.Value = 100;
             Headline.Text = "All moved in!";
-            Detail.Text = "Everything is installed. Starting Qwen…";
+            Detail.Text = "Everything is installed. Opening the chat…";
             Pips.ItemsSource = BuildPips();
             await Task.Delay(1200);
             await Shell.RefreshHealthAsync();
@@ -264,86 +263,16 @@ public partial class SimpleView : UserControl
     {
         SetupPanel.Visibility = Visibility.Collapsed;
         ReadyPanel.Visibility = Visibility.Visible;
-        var gpu = StatsService.Latest?.Gpu?.Name.Replace("NVIDIA GeForce ", "").Replace("NVIDIA ", "");
-        var where = OllamaClient.IsRemote ? "your AI pool" : gpu is null ? "this PC" : "your " + gpu;
-        ReadySub.Text = $"Running {Shell.MainModelName} on {where} · working in {Shell.WorkingFolder}";
-        if (StatsService.Latest is { } st) ShowStats(st);
-
-        // Show the newest running Qwen Code session, or start one.
-        if (_session is { IsRunning: true } && TerminalHub.Sessions.Contains(_session)) return;
-        var existing = TerminalHub.Sessions.LastOrDefault(x => x.Kind == "qwen" && (x.IsRunning || !x.HasStarted));
-        await AttachAsync(existing ?? await Shell.StartSessionAsync("qwen"));
+        await Chat.ShowChatAsync(focus: true);
     }
 
-    private async Task AttachAsync(TermSession? s)
+    /// <summary>The pill in the header: where the AI is and whether it can answer.</summary>
+    public void ShowChatStatus(ChatStatusInfo s)
     {
-        DetachTerminal();
-        if (s is null)
-        {
-            TerminalStarting.Visibility = Visibility.Visible;
-            TerminalStartingText.Text = "Qwen couldn't start — check the Advanced view's Dashboard.";
-            return;
-        }
-        _session = s;
-        TerminalStarting.Visibility = Visibility.Visible;
-        TerminalStartingText.Text = "Starting Qwen…";
-        _viewer = new TerminalViewer(s);
-        TerminalHost.Children.Add(_viewer);
-        await _viewer.StartAsync();
-        TerminalStarting.Visibility = Visibility.Collapsed;
-        _viewer.FocusTerminal();
+        StatusPill.Visibility = Visibility.Visible;
+        StatusDot.Fill = s.Ready ? Palette.Green : Palette.Grey;
+        StatusText.Text = s.Pill;
     }
-
-    private void DetachTerminal()
-    {
-        if (_viewer is not null)
-        {
-            TerminalHost.Children.Remove(_viewer);
-            _viewer.Dispose();
-            _viewer = null;
-        }
-        _session = null;
-        TerminalStarting.Visibility = Visibility.Visible;
-        TerminalStartingText.Text = "No Qwen session — click New session.";
-    }
-
-    private void ShowStats(StatsSnapshot s)
-    {
-        if (ReadyPanel.Visibility != Visibility.Visible) return;
-        var g = s.Gpu;
-        TGpu.Text = g is null ? "—" : $"{g.LoadPercent}%" + (g.TempC is { } t ? $" · {t:0}°C" : "");
-        TVram.Text = g is null ? "—" : $"{g.UsedGb:0.0} / {g.TotalGb:0} GB";
-        TCpu.Text = $"{s.CpuPercent:0}%";
-        TRam.Text = $"{s.RamUsedGb:0.0} / {s.RamTotalGb:0} GB";
-        // Qwen's own share (Ollama runs the model), empty while nothing is loaded.
-        bool ai = s.OllamaRamGb >= 0.05;
-        TGpuAi.Text = ai && g is not null && s.OllamaGpuPercent is { } og ? $"Qwen {Math.Min(og, g.LoadPercent):0}%" : "";
-        TVramAi.Text = ai && g is not null ? $"Qwen {Math.Min(s.OllamaVramGb, g.UsedGb):0.0} GB" : "";
-        TCpuAi.Text = ai ? $"Qwen {Math.Min(s.OllamaCpuPercent, s.CpuPercent):0}%" : "";
-        TRamAi.Text = ai ? $"Qwen {s.OllamaRamGb:0.0} GB" : "";
-        var hog = HealthAdvice.VramHog(s);
-        WarnBox.Visibility = hog is null ? Visibility.Collapsed : Visibility.Visible;
-        WarnText.Text = hog is { } h ? $"{h.Name} is using {h.Gb:0.0} GB of graphics memory, so Qwen may be very slow. Closing it should speed things up." : "";
-    }
-
-    private async void NewSession_Click(object sender, RoutedEventArgs e)
-    {
-        if (_session is { } old) TerminalHub.Remove(old);
-        await AttachAsync(await Shell.StartSessionAsync("qwen"));
-    }
-
-    private async void Folder_Click(object sender, RoutedEventArgs e)
-    {
-        var dlg = new Microsoft.Win32.OpenFolderDialog { Title = "Choose the folder Qwen should work in", InitialDirectory = Shell.WorkingFolder };
-        if (dlg.ShowDialog(Window.GetWindow(this)) != true) return;
-        Shell.SetWorkingFolder(dlg.FolderName);
-        ReadySub.Text = $"Running {Shell.MainModelName} · working in {Shell.WorkingFolder}";
-        if (_session is { } old) TerminalHub.Remove(old);
-        await AttachAsync(await Shell.StartSessionAsync("qwen"));
-    }
-
-
-    public void ApplyTheme() => _viewer?.ApplyTheme();
 
     /// <summary>Self-test: paint the progress screen for a given step without running installers.</summary>
     public void PreviewProgress(SetupStep step, double stepProgress, string status, string output)

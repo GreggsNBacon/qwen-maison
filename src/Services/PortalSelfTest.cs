@@ -120,6 +120,31 @@ public static class PortalSelfTest
             r.Add($"wsWithoutCookieRefused={anonRefused}");
         }
 
+        // Chat is the landing page; the old PC page moved to /pc.
+        var chatHtml = await (await http.GetAsync("/")).Content.ReadAsStringAsync();
+        var pc = await (await http.GetAsync("/pc")).Content.ReadAsStringAsync();
+        r.Add($"chatPage={chatHtml.Contains("/ws/chat")} pcPage={pc.Contains("id=\"pill\"")}");
+        async Task<string> ChatSocket(bool withCookie, string from)
+        {
+            using var c = new ClientWebSocket();
+            if (withCookie) c.Options.Cookies = cookies;
+            c.Options.SetRequestHeader("Origin", from);
+            c.Options.RemoteCertificateValidationCallback = (_, cert, _, _) => cert?.GetCertHashString() == AppConfig.Current.PortalCertThumbprint;
+            try
+            {
+                await c.ConnectAsync(new Uri("wss://localhost:47231/ws/chat"), CancellationToken.None);
+                await c.SendAsync(Encoding.UTF8.GetBytes("{\"t\":\"hello\"}"), WebSocketMessageType.Text, true, CancellationToken.None);
+                using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                var buf = new byte[1 << 16];
+                var res = await c.ReceiveAsync(buf, limit.Token);
+                return Encoding.UTF8.GetString(buf, 0, res.Count);
+            }
+            catch (Exception ex) { return "refused " + ex.GetType().Name; }
+        }
+        r.Add($"chatWs={(await ChatSocket(true, origin)).Contains("\"theme\"")} " +
+              $"chatWsNoCookieRefused={(await ChatSocket(false, origin)).StartsWith("refused")} " +
+              $"chatWsForeignOriginRefused={(await ChatSocket(true, "https://evil.example")).StartsWith("refused")}");
+
         // Two-step sign-in: needs a fresh correct code, and a code only works once.
         var secret = Totp.NewSecret();
         r.Add($"totpRfcVector={Totp.Code("12345678901234567890"u8.ToArray(), 59 / 30) == "287082"}");

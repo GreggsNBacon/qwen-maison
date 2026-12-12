@@ -83,9 +83,12 @@
           <ui:Button x:Name="NavDashboard" Content="Dashboard" Icon="{ui:SymbolIcon Home24}" Tag="dashboard" Click="Nav_Click"
                      HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="12,9" Margin="0,0,0,4" BorderThickness="0"
                      ToolTip="Ollama health, GPU gauges and launch buttons" />
+          <ui:Button x:Name="NavChat" Content="Chat" Icon="{ui:SymbolIcon Chat24}" Tag="chat" Click="Nav_Click"
+                     HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="12,9" Margin="0,0,0,4" BorderThickness="0"
+                     ToolTip="Ask your AI things, with files, pictures and voice" />
           <ui:Button x:Name="NavTerminals" Content="Terminals" Icon="{ui:SymbolIcon WindowConsole20}" Tag="terminals" Click="Nav_Click"
                      HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="12,9" Margin="0,0,0,4" BorderThickness="0"
-                     ToolTip="Claude Code, Qwen Code and chat sessions running inside the app, in tabs" />
+                     ToolTip="Claude Code and Qwen Code sessions running inside the app, in tabs" />
           <ui:Button x:Name="NavModels" Content="Models" Icon="{ui:SymbolIcon Cube24}" Tag="models" Click="Nav_Click"
                      HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="12,9" Margin="0,0,0,4" BorderThickness="0"
                      ToolTip="Install, choose and uninstall AI models" />
@@ -109,6 +112,7 @@
 
       <!-- Pages -->
       <v:ModelsView x:Name="ModelsPage" Grid.Column="1" Visibility="Collapsed" />
+      <c:ChatPanel x:Name="ChatHost" Grid.Column="1" Visibility="Collapsed" Margin="12,0,12,12" />
       <v:TerminalsView x:Name="TerminalsPage" Grid.Column="1" Visibility="Collapsed" />
       <v:SetupView x:Name="SetupPage" Grid.Column="1" Visibility="Collapsed" />
       <v:SystemView x:Name="SystemPage" Grid.Column="1" Visibility="Collapsed" />
@@ -339,7 +343,7 @@
                   </StackPanel>
                 </Grid>
 
-                <UniformGrid Columns="3" Margin="-4,18,-4,0">
+                <UniformGrid Columns="2" Margin="-4,18,-4,0">
                   <Button x:Name="BtnClaude" Margin="4" Height="64" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="Claude_Click" Cursor="Hand"
                           Background="{StaticResource ClaudeBrush}" Foreground="White" BorderThickness="0"
                           ToolTip="Open Claude Code in the working folder, running on your local model through Ollama. Your normal Claude Code elsewhere is unaffected.">
@@ -362,16 +366,6 @@
                       <TextBlock Text="via Ollama" FontSize="11" HorizontalAlignment="Center" Foreground="#E6FFFFFF" />
                     </StackPanel>
                   </Button>
-                  <ui:Button x:Name="BtnChat" Margin="4" Height="64" HorizontalAlignment="Stretch" Click="Chat_Click"
-                             ToolTip="Open a plain chat with the model in a terminal (ollama run). Type /bye to exit.">
-                    <StackPanel>
-                      <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                        <ui:SymbolIcon Symbol="Chat24" Margin="0,0,6,0" />
-                        <TextBlock Text="Chat" FontWeight="SemiBold" FontSize="15" />
-                      </StackPanel>
-                      <TextBlock Text="ollama run" FontSize="11" HorizontalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                    </StackPanel>
-                  </ui:Button>
                 </UniformGrid>
 
                 <StackPanel Orientation="Horizontal" Margin="0,14,0,0">

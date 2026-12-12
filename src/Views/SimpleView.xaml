@@ -1,33 +1,8 @@
 <UserControl x:Class="Maison.Views.SimpleView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
-  <UserControl.Resources>
-    <Style x:Key="Tile" TargetType="Border">
-      <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}" />
-      <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
-      <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="CornerRadius" Value="10" />
-      <Setter Property="Padding" Value="14,10" />
-      <Setter Property="Margin" Value="0,0,10,0" />
-    </Style>
-    <Style x:Key="TileLabel" TargetType="TextBlock">
-      <Setter Property="FontSize" Value="12" />
-      <Setter Property="Foreground" Value="{DynamicResource MaisonAccentTextBrush}" />
-    </Style>
-    <Style x:Key="TileAi" TargetType="TextBlock">
-      <Setter Property="FontSize" Value="11.5" />
-      <Setter Property="Margin" Value="0,1,0,0" />
-      <Setter Property="Foreground" Value="{DynamicResource MaisonAccentTextBrush}" />
-    </Style>
-    <Style x:Key="TileValue" TargetType="TextBlock">
-      <Setter Property="FontSize" Value="20" />
-      <Setter Property="FontWeight" Value="SemiBold" />
-      <Setter Property="Margin" Value="0,2,0,0" />
-      <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
-    </Style>
-  </UserControl.Resources>
-
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:c="clr-namespace:Maison.Controls">
   <Grid Margin="28,4,28,20">
     <Grid.RowDefinitions>
       <RowDefinition Height="Auto" />
@@ -38,6 +13,7 @@
     <Grid Margin="0,0,0,14">
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="*" />
+        <ColumnDefinition Width="Auto" />
         <ColumnDefinition Width="Auto" />
       </Grid.ColumnDefinitions>
       <StackPanel Orientation="Horizontal">
@@ -51,7 +27,14 @@
           </TextBlock>
         </StackPanel>
       </StackPanel>
-      <ui:Button Grid.Column="1" Content="Settings" Icon="{ui:SymbolIcon Settings24}" VerticalAlignment="Center" Click="Settings_Click"
+      <Border x:Name="StatusPill" Grid.Column="1" Visibility="Collapsed" CornerRadius="14" Padding="12,5" Margin="0,0,10,0" VerticalAlignment="Center"
+              Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+        <StackPanel Orientation="Horizontal">
+          <Ellipse x:Name="StatusDot" Width="8" Height="8" Margin="0,0,8,0" VerticalAlignment="Center" />
+          <TextBlock x:Name="StatusText" FontSize="12.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+        </StackPanel>
+      </Border>
+      <ui:Button Grid.Column="2" Content="Settings" Icon="{ui:SymbolIcon Settings24}" VerticalAlignment="Center" Click="Settings_Click"
                  ToolTip="maison's settings (colours, terminal, notifications, model folder, the AI pool, start with Windows, phone portal), in their own window. The same settings as in the Advanced view." />
     </Grid>
 
@@ -107,68 +90,9 @@
       </StackPanel>
     </Grid>
 
-    <!-- ================= Ready: tick + stats + terminal ================= -->
-    <Grid x:Name="ReadyPanel" Grid.Row="1" Visibility="Collapsed">
-      <Grid.RowDefinitions>
-        <RowDefinition Height="Auto" />
-        <RowDefinition Height="Auto" />
-        <RowDefinition Height="Auto" />
-        <RowDefinition Height="*" />
-      </Grid.RowDefinitions>
-
-      <Grid Margin="0,0,0,12">
-        <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="Auto" />
-          <ColumnDefinition Width="*" />
-          <ColumnDefinition Width="Auto" />
-        </Grid.ColumnDefinitions>
-        <Border Width="44" Height="44" CornerRadius="22" Background="#2A4CC38A" VerticalAlignment="Center">
-          <ui:SymbolIcon Symbol="Checkmark24" FontSize="26" Foreground="#4CC38A" Filled="True" />
-        </Border>
-        <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
-          <TextBlock x:Name="ReadyTitle" Text="Qwen is ready" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-          <TextBlock x:Name="ReadySub" FontSize="13" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-        </StackPanel>
-        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-          <ui:Button Content="Change folder" Icon="{ui:SymbolIcon Folder24}" Click="Folder_Click" Margin="0,0,8,0"
-                     ToolTip="Pick the folder Qwen works in (your project). Starts a fresh Qwen session there." />
-          <ui:Button Content="New session" Icon="{ui:SymbolIcon Add24}" Click="NewSession_Click"
-                     ToolTip="End this Qwen session and start a fresh one" />
-        </StackPanel>
-      </Grid>
-
-      <!-- Simplified stats -->
-      <UniformGrid Grid.Row="1" Columns="4" Margin="0,0,-10,10">
-        <Border Style="{StaticResource Tile}" ToolTip="How hard the graphics card is working, and how hot it is">
-          <StackPanel><TextBlock Text="Graphics card" Style="{StaticResource TileLabel}" /><TextBlock x:Name="TGpu" Text="—" Style="{StaticResource TileValue}" /><TextBlock x:Name="TGpuAi" Style="{StaticResource TileAi}" ToolTip="How much of this Qwen itself is using" /></StackPanel>
-        </Border>
-        <Border Style="{StaticResource Tile}" ToolTip="Graphics memory in use. Qwen runs fast while it fits here.">
-          <StackPanel><TextBlock Text="AI memory" Style="{StaticResource TileLabel}" /><TextBlock x:Name="TVram" Text="—" Style="{StaticResource TileValue}" /><TextBlock x:Name="TVramAi" Style="{StaticResource TileAi}" ToolTip="How much of this Qwen itself is using" /></StackPanel>
-        </Border>
-        <Border Style="{StaticResource Tile}" ToolTip="Processor usage">
-          <StackPanel><TextBlock Text="Processor" Style="{StaticResource TileLabel}" /><TextBlock x:Name="TCpu" Text="—" Style="{StaticResource TileValue}" /><TextBlock x:Name="TCpuAi" Style="{StaticResource TileAi}" ToolTip="How much of this Qwen itself is using" /></StackPanel>
-        </Border>
-        <Border Style="{StaticResource Tile}" ToolTip="System memory in use">
-          <StackPanel><TextBlock Text="Memory" Style="{StaticResource TileLabel}" /><TextBlock x:Name="TRam" Text="—" Style="{StaticResource TileValue}" /><TextBlock x:Name="TRamAi" Style="{StaticResource TileAi}" ToolTip="How much of this Qwen itself is using" /></StackPanel>
-        </Border>
-      </UniformGrid>
-
-      <Border x:Name="WarnBox" Grid.Row="2" Visibility="Collapsed" Margin="0,0,0,10" Padding="12,8" CornerRadius="8" Background="#22E5B454" BorderBrush="#66E5B454" BorderThickness="1">
-        <StackPanel Orientation="Horizontal">
-          <ui:SymbolIcon Symbol="Warning20" Foreground="#E5B454" Margin="0,0,8,0" />
-          <TextBlock x:Name="WarnText" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-        </StackPanel>
-      </Border>
-
-      <Border Grid.Row="3" CornerRadius="10" BorderThickness="1" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" ClipToBounds="True">
-        <Grid>
-          <Grid x:Name="TerminalHost" />
-          <StackPanel x:Name="TerminalStarting" VerticalAlignment="Center" HorizontalAlignment="Center">
-            <ui:ProgressRing IsIndeterminate="True" Width="34" Height="34" />
-            <TextBlock x:Name="TerminalStartingText" Text="Starting Qwen…" Margin="0,10,0,0" HorizontalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-          </StackPanel>
-        </Grid>
-      </Border>
-    </Grid>
+    <!-- ================= Ready: the chat ================= -->
+    <Border x:Name="ReadyPanel" Grid.Row="1" Visibility="Collapsed" CornerRadius="10" BorderThickness="1" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" ClipToBounds="True">
+      <c:ChatPanel x:Name="Chat" />
+    </Border>
   </Grid>
 </UserControl>

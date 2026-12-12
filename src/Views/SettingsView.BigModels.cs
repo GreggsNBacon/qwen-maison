@@ -69,6 +69,7 @@ public partial class SettingsView
                     _c.Save();
                     AirLlmSidecar.Stop();   // the next chat loads the newly picked model
                     BuildBigModels();
+                    Services.Chat.ChatService.RaiseChanged();
                 };
                 var del = new Button { Content = "Delete", Margin = new Thickness(6, 0, 0, 0), IsEnabled = !_bigBusy };
                 del.Click += async (_, _) =>
