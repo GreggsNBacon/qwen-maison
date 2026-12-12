@@ -115,10 +115,14 @@ public static class SelfUpdater
             for (int i = 0; i < 20 && File.Exists(target); i++)   // the exe can stay locked for a moment
             {
                 try { File.Move(target, old, true); break; }
-                catch (IOException) { Thread.Sleep(500); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Thread.Sleep(500); }
             }
             if (File.Exists(target)) return 2;
-            File.Copy(staged, target, true);
+            for (int i = 0; ; i++)   // antivirus can hold a fresh exe for a moment
+            {
+                try { File.Copy(staged, target, true); break; }
+                catch (Exception ex) when (i < 20 && ex is IOException or UnauthorizedAccessException) { Thread.Sleep(500); }
+            }
 
             var psi = new ProcessStartInfo(target) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(target)! };
             foreach (var a in startArgs ?? []) psi.ArgumentList.Add(a);

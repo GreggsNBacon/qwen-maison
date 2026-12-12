@@ -1691,7 +1691,19 @@ public partial class MainWindow : FluentWindow, IShell
             catch (Exception ex) { portalResult = "PORTAL: exception " + ex; }
         }
 
-        var lines = new List<string> { "STATUS:", settingsWindowResult, pullResult,termResult, simpleResult, accentResult, toastResult, jitterResult, launchResult, poolResult, updateResult, autoResult, windowResult, portalResult };
+        // Optional: --airllm <python.exe> exercises the big-model plumbing with a stub engine (see AirLlmSelfTest).
+        var airllmResult = "";
+        var al = Array.IndexOf(args, "--airllm");
+        if (al >= 0 && al + 1 < args.Length)
+        {
+            Navigate("settings");
+            await Task.Delay(800);
+            Snap(Path.Combine(dir, "settings-bigmodels.png"));
+            try { airllmResult = await Services.AirLlm.AirLlmSelfTest.RunAsync(args[al + 1], dir); }
+            catch (Exception ex) { airllmResult = "AIRLLM: exception " + ex; }
+        }
+
+        var lines = new List<string> { "STATUS:", settingsWindowResult, pullResult,termResult, simpleResult, accentResult, toastResult, jitterResult, launchResult, poolResult, updateResult, autoResult, windowResult, portalResult, airllmResult };
         lines.AddRange(_status.Select(s => $"[{s.Level}] {s.Title} | {s.Detail}"));
         lines.Add($"GAUGES: temp={GTemp.Display} load={GLoad.Display} power={GPower.Display} vram={GVram.Display} cpu={GCpu.Display} ram={GRam.Display} | ai: load={GLoad.AiDisplay} power={GPower.AiDisplay} vram={GVram.AiDisplay} cpu={GCpu.AiDisplay} ram={GRam.AiDisplay} | {GpuTitle.Text} | {GpuExtra.Text}");
         if (_stats is { } st)

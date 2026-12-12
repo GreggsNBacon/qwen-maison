@@ -47,7 +47,7 @@ public static class AirLlm
     public static string ModelsDir => AppConfig.Current.AirLlmModelsFolder is { Length: > 0 } f ? f : Path.Combine(Root, "models");
     public static string HfHome => Path.Combine(ModelsDir, "hf");
 
-    public static bool Installed => AppConfig.Current.AirLlmInstalledVersion.Length > 0 && File.Exists(PythonExe);
+    public static bool Installed => AirLlmSidecar.StubPython is not null || (AppConfig.Current.AirLlmInstalledVersion.Length > 0 && File.Exists(PythonExe));
     /// <summary>Big models are on, installed and one is picked for Chat.</summary>
     public static bool ChatActive => AppConfig.Current is { AirLlmEnabled: true, AirLlmActiveModel.Length: > 0 } && Installed;
 
