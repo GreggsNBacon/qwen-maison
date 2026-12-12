@@ -88,10 +88,10 @@ public static class OllamaClient
     private static string Str(JsonElement e, string prop) =>
         e.ValueKind == JsonValueKind.Object && e.TryGetProperty(prop, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
 
-    public static async Task<List<LoadedModel>> GetLoadedAsync()
+    public static async Task<List<LoadedModel>> GetLoadedAsync(bool local = false)
     {
         using var cts = After(5);
-        var doc = await Http.GetFromJsonAsync<JsonElement>("/api/ps", cts.Token);
+        var doc = await Pick(local).GetFromJsonAsync<JsonElement>("/api/ps", cts.Token);
         return doc.GetProperty("models").EnumerateArray()
             .Select(m => new LoadedModel(
                 m.GetProperty("name").GetString()!,
@@ -245,12 +245,12 @@ public static class OllamaClient
         catch { return $"{(int)resp.StatusCode} {resp.ReasonPhrase}: {text}"; }
     }
 
-    public static async Task<SpeedResult> SpeedTestAsync(string model)
+    public static async Task<SpeedResult> SpeedTestAsync(string model, bool local = false)
     {
         using var cts = After(900);
         var sw = Stopwatch.StartNew();
         var body = new { model, prompt = "Explain how a hash map works in about 120 words.", stream = false, think = false };
-        using var resp = await Http.PostAsJsonAsync("/api/generate", body, cts.Token);
+        using var resp = await Pick(local).PostAsJsonAsync("/api/generate", body, cts.Token);
         if (!resp.IsSuccessStatusCode) throw new InvalidOperationException(await ErrorText(resp));
         var doc = await resp.Content.ReadFromJsonAsync<JsonElement>(cts.Token);
         int tokens = doc.GetProperty("eval_count").GetInt32();
@@ -259,10 +259,10 @@ public static class OllamaClient
         return new SpeedResult(model, tokens, evalSec > 0 ? Math.Round(tokens / evalSec, 1) : 0, loadSec, sw.Elapsed.TotalSeconds);
     }
 
-    public static async Task UnloadAsync(string model)
+    public static async Task UnloadAsync(string model, bool local = false)
     {
         using var cts = After(30);
-        using var resp = await Http.PostAsJsonAsync("/api/generate", new { model, keep_alive = 0 }, cts.Token);
+        using var resp = await Pick(local).PostAsJsonAsync("/api/generate", new { model, keep_alive = 0 }, cts.Token);
         resp.EnsureSuccessStatusCode();
     }
 

@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
@@ -17,6 +18,8 @@ public partial class ModelsView : UserControl
     private List<ModelInfo> _models = [];
     private double _vramGb, _ramGb;
     private bool _gpuQueried;
+    private bool _testing;
+    private readonly Dictionary<string, string> _speed = new(StringComparer.OrdinalIgnoreCase);   // this session's speed-test results
 
     public IShell Shell { get; set; } = null!;
 
@@ -62,6 +65,11 @@ public partial class ModelsView : UserControl
         var main = Shell.CurrentMainModel;
         var rows = _models.Select(m => InstalledRow.From(m, main, Shell.ModelLastUsed,
             cfg.UseRemoteAi ? Services.Pool.AiPool.OtherPcsWith(m.Name) : null)).ToList();
+        foreach (var r in rows)
+        {
+            if (_speed.TryGetValue(r.Name, out var sp)) r.SpeedText = sp;
+            r.CanTest = !_testing;
+        }
         InstalledList.ItemsSource = rows;
         var stale = rows.Count(r => r.IsStale);
         InstalledHeader.Text = (cfg.UseRemoteAi ? "On this PC" : "Installed") + $" ({rows.Count(r => !r.IsHelper)})"
@@ -194,6 +202,57 @@ public partial class ModelsView : UserControl
         _ = RefreshAsync();
     }
 
+    private async void TestSpeed_Click(object sender, RoutedEventArgs e)
+    {
+        if (_testing || sender is not FrameworkElement { Tag: InstalledRow row }) return;
+        var name = row.Name;
+        if (await OllamaClient.GetLocalVersionAsync(2) is null)
+        {
+            Shell.Toast("This PC's Ollama is not running", "Start it from the Dashboard first.", ControlAppearance.Caution, SymbolRegular.Warning24);
+            return;
+        }
+        SetTesting(true);
+        SetSpeed(name, "Testing…");
+        // If it wasn't in memory before the test, unload it afterwards so VRAM isn't left full. If we can't tell, leave it.
+        bool wasLoaded = true;
+        try { wasLoaded = (await OllamaClient.GetLoadedAsync(local: true)).Any(m => Services.Pool.MemberState.Same(m.Name, name)); } catch { }
+        try
+        {
+            var r = await OllamaClient.SpeedTestAsync(name, local: true);
+            SetSpeed(name, $"{r.TokensPerSecond} tok/s");
+            Shell.Log($"Speed test {r.Model}: {r.Tokens} tokens at {r.TokensPerSecond} tok/s (load {r.LoadSeconds:0.0}s, total {r.TotalSeconds:0.0}s)");
+        }
+        catch (Exception ex)
+        {
+            SetSpeed(name, null);
+            Shell.Log($"Speed test of {name} failed: {ex.Message}");
+            Shell.Toast("Speed test failed", $"{name}: {ex.Message}", ControlAppearance.Danger, SymbolRegular.ErrorCircle24);
+        }
+        finally
+        {
+            if (!wasLoaded)
+            {
+                try { await OllamaClient.UnloadAsync(name, local: true); } catch (Exception ex) { Shell.Log($"Could not unload {name} after the speed test: {ex.Message}"); }
+            }
+            SetTesting(false);
+        }
+    }
+
+    private IEnumerable<InstalledRow> CurrentRows => InstalledList.ItemsSource as IEnumerable<InstalledRow> ?? [];
+
+    private void SetTesting(bool on)
+    {
+        _testing = on;
+        foreach (var r in CurrentRows) r.CanTest = !on;
+    }
+
+    /// <summary>Remember (or, with null, forget) a model's result and show it on its row.</summary>
+    private void SetSpeed(string name, string? text)
+    {
+        if (text is null) _speed.Remove(name); else _speed[name] = text;
+        foreach (var r in CurrentRows.Where(r => r.Name.Equals(name, StringComparison.OrdinalIgnoreCase))) r.SpeedText = text ?? "";
+    }
+
     private async void Delete_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not FrameworkElement { Tag: string name }) return;
@@ -216,8 +275,14 @@ public partial class ModelsView : UserControl
 
     // ------------------------------------------------------------------ rows
 
-    private sealed class InstalledRow
+    private sealed class InstalledRow : INotifyPropertyChanged
     {
+        public event PropertyChangedEventHandler? PropertyChanged;
+        private string _speedText = "";
+        private bool _canTest = true;
+        public string SpeedText { get => _speedText; set { _speedText = value; PropertyChanged?.Invoke(this, new(nameof(SpeedText))); } }
+        public bool CanTest { get => _canTest; set { _canTest = value; PropertyChanged?.Invoke(this, new(nameof(CanTest))); } }
+
         public required string Name { get; init; }
         public required string Detail { get; init; }
         public string Badge { get; init; } = "";

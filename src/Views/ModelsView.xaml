@@ -97,6 +97,11 @@
                       <TextBlock Text="{Binding Detail}" FontSize="12" Margin="0,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                     </StackPanel>
                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                      <TextBlock Text="{Binding SpeedText}" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0"
+                                 Foreground="{DynamicResource TextFillColorPrimaryBrush}" ToolTip="Speed on this PC from the last test" />
+                      <ui:Button Content="Test speed" Icon="{ui:SymbolIcon Flash24}" Tag="{Binding}" Click="TestSpeed_Click" Margin="0,0,8,0"
+                                 IsEnabled="{Binding CanTest}"
+                                 ToolTip="Generate a short reply on this PC and show how many tokens per second this model manages. Loads the model if needed, then frees it again." />
                       <ui:Button Content="Use" Icon="{ui:SymbolIcon CheckmarkCircle24}" Tag="{Binding Name}" Click="Use_Click"
                                  Visibility="{Binding CanUse, Converter={StaticResource BoolToVis}}"
                                  ToolTip="Make this the main model for Claude Code, Qwen Code and Chat on the Dashboard" />
