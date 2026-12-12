@@ -1188,15 +1188,6 @@ public partial class MainWindow : FluentWindow, IShell
         var dir = await SelfTestDir();
         if (dir is null) return;
         Directory.CreateDirectory(dir);
-        if (Environment.GetCommandLineArgs().Contains("--chat-only"))   // quick loop while working on the chat page: nothing but the chat check
-        {
-            string only;
-            try { only = await Services.Chat.ChatSelfTest.RunAsync(dir, BaseMain); }
-            catch (Exception ex) { only = "CHAT: exception " + ex; }
-            File.WriteAllLines(Path.Combine(dir, "selftest.txt"), [only]);
-            Application.Current.Shutdown();
-            return;
-        }
         await Task.Delay(7000);   // first stats sample + gauge animation
         Snap(Path.Combine(dir, "dashboard.png"));
         foreach (var page in new[] { "models", "setup", "system", "extensions", "settings", "pool", "terminals" })

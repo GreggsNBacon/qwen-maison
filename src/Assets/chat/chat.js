@@ -340,7 +340,7 @@
     var ready = !status || status.ready;
     var inp = $('input'), btn = $('btn-send');
     inp.disabled = !ready;
-    inp.placeholder = ready ? 'Message maison' : NOT_RUNNING;
+    inp.placeholder = 'Message maison';   // when not ready, the line above says why
     $('btn-attach').disabled = !ready;
     $('not-ready').hidden = ready;
     $('not-ready').textContent = ready ? '' : NOT_RUNNING;
@@ -590,7 +590,6 @@
   }
 
   // ------------------------------------------------------------------ boot
-  window.chatPage = { addTransient: addTransient, input: function () { return $('input'); }, send: send, mic: function () { return $('btn-mic'); }, isMode: MODE };
   window.maisonTest = {
     get ready() { return !!status && helloDone; },
     send: function (text) { $('input').value = text; autoGrow(); updateComposer(); submit(); return true; },

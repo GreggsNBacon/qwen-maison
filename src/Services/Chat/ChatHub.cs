@@ -409,7 +409,7 @@ public sealed class ChatHub(ChatStore store, WaterMeter water, IChatBackend back
         }
         catch { title = ""; }
         if (title.Length == 0) title = string.Join(' ', first.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Take(6));
-        if (title.Length > 60) title = title[..60];
+        if (title.Length > 60) title = title[..60].TrimEnd();
         if (title.Length == 0) return;
 
         lock (live.Lock)
