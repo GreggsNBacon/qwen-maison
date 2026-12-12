@@ -134,6 +134,30 @@ public sealed class ChatLinkTests : IDisposable
     }
 
     [Fact]
+    public async Task A_send_that_fails_is_refused_so_the_page_is_not_left_waiting()
+    {
+        var env = new ChatEnvironment(
+            Model: () => throw new InvalidOperationException("the big model engine didn't start"),
+            HasVision: _ => Task.FromResult(false),
+            ReadLinks: () => false,
+            PoolUrlFor: _ => "http://localhost:11434");
+        using var hub = new ChatHub(_store, new WaterMeter(Path.Combine(_root, "w2.json")), _backend, env);
+        var c = hub.New();
+        var got = new ConcurrentQueue<JsonElement>();
+        using var link = new ChatLink(hub, j => got.Enqueue(JsonDocument.Parse(j).RootElement.Clone()),
+            () => ChatStatus.Describe(true, false, "", null), null, () => false, _ => { }, () => new ChatTheme("#8B6CFF", "normal"));
+
+        await link.ReceiveAsync(Msg(new { t = "send", id = c.Id, text = "hi", files = Array.Empty<object>() }));
+        await link.ReceiveAsync(Msg(new { t = "send", id = c.Id, text = "hi", files = new[] { new { name = "a.txt", data = "%%%" } } }));
+
+        var refused = got.Where(m => m.GetProperty("t").GetString() == "refused").Select(m => m.GetProperty("text").GetString()).ToList();
+        Assert.Equal(2, refused.Count);
+        Assert.Equal("Something went wrong: the big model engine didn't start", refused[0]);
+        Assert.StartsWith("Something went wrong: ", refused[1]);
+        Assert.False(hub.IsBusy(c.Id));
+    }
+
+    [Fact]
     public async Task Send_without_an_id_starts_a_new_conversation_and_opens_it()
     {
         var v = Connect();

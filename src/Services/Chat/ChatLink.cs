@@ -107,13 +107,19 @@ public sealed class ChatLink : IDisposable
                     OpenConversation(_hub.New().Id);
                     break;
                 case "send":
-                    await SendAsync(m);
+                    // The page is waiting with its input cleared, so a failure must be answered, never swallowed.
+                    try { await SendAsync(m); }
+                    catch (Exception ex) { Post(new { t = "refused", id = Str(m, "id"), text = $"Something went wrong: {ex.Message}" }); }
                     break;
                 case "stop":
                     if (Str(m, "id") is { } stopId) _hub.Stop(stopId);
                     break;
                 case "retry":
-                    if (Str(m, "id") is { } retryId) await _hub.RetryAsync(retryId);
+                    if (Str(m, "id") is { } retryId)
+                    {
+                        try { await _hub.RetryAsync(retryId); }
+                        catch (Exception ex) { Post(new { t = "note", id = retryId, text = $"Something went wrong: {ex.Message}", kind = "info" }); }
+                    }
                     break;
                 case "rename":
                     if (Str(m, "id") is { } renId && Str(m, "title")?.Trim() is { Length: > 0 } title) _hub.Rename(renId, title.Length > 60 ? title[..60] : title);

@@ -39,7 +39,10 @@ public static class ChatSelfTest
         try
         {
             var models = await OllamaClient.GetModelsAsync();
-            model = models.FirstOrDefault(m => m.Name == preferredModel)?.Name ?? models.OrderBy(m => m.Size).FirstOrDefault()?.Name;
+            // The main model; otherwise the smallest one that can chat (not an embedding model).
+            var chatty = models.Where(m => !m.Name.Contains("embed", StringComparison.OrdinalIgnoreCase)
+                                           && (m.Capabilities.Length == 0 || m.Capabilities.Contains("completion")));
+            model = models.FirstOrDefault(m => m.Name == preferredModel)?.Name ?? chatty.OrderBy(m => m.Size).FirstOrDefault()?.Name;
         }
         catch { /* no Ollama: use the stub */ }
 
