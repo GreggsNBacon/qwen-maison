@@ -151,6 +151,26 @@ public static class OllamaClient
         return 0;
     }
 
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> VisionCache = new();
+
+    /// <summary>True when <paramref name="model"/> reports the "vision" capability. Cached per model; if Ollama can't be asked, true (let Ollama decide).</summary>
+    public static async Task<bool> HasVisionAsync(string model)
+    {
+        if (VisionCache.TryGetValue(model, out var known)) return known;
+        try
+        {
+            using var cts = After(30);
+            using var resp = await Http.PostAsJsonAsync("/api/show", new { model }, cts.Token);
+            if (!resp.IsSuccessStatusCode) return true;
+            var doc = await resp.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: cts.Token);
+            var has = doc.TryGetProperty("capabilities", out var caps) && caps.ValueKind == JsonValueKind.Array
+                && caps.EnumerateArray().Any(c => c.GetString() == "vision");
+            VisionCache[model] = has;
+            return has;
+        }
+        catch { return true; }
+    }
+
     /// <summary>Ollama's default num_ctx (it logs "default_num_ctx=32768" at start, sized to the GPU).</summary>
     public static int ServerDefaultContext()
     {

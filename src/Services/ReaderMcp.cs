@@ -1,10 +1,7 @@
 using System.IO;
-using System.Net;
-using System.Net.Http;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using System.Text.RegularExpressions;
 
 namespace Maison.Services;
 
@@ -18,17 +15,6 @@ public static class ReaderMcp
     public const string Arg = "--mcp-reader";
     private const int DefaultChunk = 8000;
     private const int MaxChunk = 30000;
-
-    private static readonly HttpClient Http = Create();
-
-    private static HttpClient Create()
-    {
-        var h = new HttpClient(new HttpClientHandler { AutomaticDecompression = DecompressionMethods.All }) { Timeout = TimeSpan.FromSeconds(30) };
-        h.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36");
-        h.DefaultRequestHeaders.Accept.ParseAdd("text/html,application/xhtml+xml,text/plain,application/json,*/*;q=0.8");
-        h.DefaultRequestHeaders.AcceptLanguage.ParseAdd("en;q=0.9");
-        return h;
-    }
 
     /// <summary>Serves requests until stdin closes.</summary>
     public static async Task RunAsync()
@@ -111,19 +97,11 @@ public static class ReaderMcp
         var raw = args["url"]?.ToString()?.Trim() ?? "";
         if (!Uri.TryCreate(raw, UriKind.Absolute, out var uri) || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
             throw new InvalidOperationException("give a full http:// or https:// address");
-        uri = RawGitHub(uri);
         int start = Math.Max(0, args["start"] is { } s ? (int)s.GetValue<double>() : 0);
         int max = Math.Clamp(args["max_chars"] is { } m ? (int)m.GetValue<double>() : DefaultChunk, 500, MaxChunk);
 
-        using var resp = await Http.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead);
-        var type = resp.Content.Headers.ContentType?.MediaType ?? "";
-        if (!resp.IsSuccessStatusCode) throw new InvalidOperationException($"the site answered {(int)resp.StatusCode} {resp.ReasonPhrase}");
-        if (type.StartsWith("image/") || type.StartsWith("audio/") || type.StartsWith("video/") || type is "application/zip" or "application/octet-stream" or "application/pdf")
-            throw new InvalidOperationException($"that is a {type} file, which the reader can't turn into text");
-
-        var bytes = await ReadCappedAsync(resp, 5_000_000);
-        var body = Decode(bytes, resp.Content.Headers.ContentType?.CharSet);
-        var text = type is "text/html" or "application/xhtml+xml" || (type == "" && body.TrimStart().StartsWith('<')) ? HtmlToText(body) : body;
+        var text = await WebText.FetchTextAsync(uri, CancellationToken.None);
+        uri = WebText.RawGitHub(uri);
 
         if (text.Trim().Length == 0) return $"{uri}\n(The page has no readable text; it probably builds itself with JavaScript. Use the browser tools.)";
         if (start >= text.Length) return $"{uri}\n(End of page: it is {text.Length} characters long.)";
@@ -133,50 +111,5 @@ public static class ReaderMcp
         return head + part + (end < text.Length ? $"\n\n[More: call read_url again with start={end}]" : "\n\n[End of page]");
     }
 
-    private static Uri RawGitHub(Uri u)
-    {
-        if (u.Host != "github.com") return u;
-        var m = Regex.Match(u.AbsolutePath, @"^/([^/]+)/([^/]+)/blob/(.+)$");
-        return m.Success ? new Uri($"https://raw.githubusercontent.com/{m.Groups[1].Value}/{m.Groups[2].Value}/{m.Groups[3].Value}") : u;
-    }
-
-    private static async Task<byte[]> ReadCappedAsync(HttpResponseMessage resp, int cap)
-    {
-        await using var s = await resp.Content.ReadAsStreamAsync();
-        using var ms = new MemoryStream();
-        var buf = new byte[81920];
-        int n;
-        while ((n = await s.ReadAsync(buf)) > 0)
-        {
-            ms.Write(buf, 0, n);
-            if (ms.Length >= cap) break;
-        }
-        return ms.ToArray();
-    }
-
-    private static string Decode(byte[] bytes, string? charset)
-    {
-        try { if (!string.IsNullOrWhiteSpace(charset)) return Encoding.GetEncoding(charset.Trim('"')).GetString(bytes); }
-        catch { /* unknown charset: fall back to UTF-8 */ }
-        return Encoding.UTF8.GetString(bytes);
-    }
-
-    /// <summary>Strips a page down to its readable text, keeping headings, lists, links and code in a light Markdown form.</summary>
-    internal static string HtmlToText(string html)
-    {
-        var h = Regex.Replace(html, @"<!--.*?-->", "", RegexOptions.Singleline);
-        h = Regex.Replace(h, @"<(script|style|noscript|svg|head|template|iframe|nav|footer|form)\b.*?</\1\s*>", "", RegexOptions.Singleline | RegexOptions.IgnoreCase);
-        h = Regex.Replace(h, @"<h([1-6])\b[^>]*>", m => "\n\n" + new string('#', int.Parse(m.Groups[1].Value)) + " ", RegexOptions.IgnoreCase);
-        h = Regex.Replace(h, @"<li\b[^>]*>", "\n- ", RegexOptions.IgnoreCase);
-        h = Regex.Replace(h, @"<a\b[^>]*?href\s*=\s*[""']([^""'#][^""']*)[""'][^>]*>(.*?)</a\s*>",
-            m => { var t = Regex.Replace(m.Groups[2].Value, "<[^>]+>", "").Trim(); return t.Length == 0 ? "" : $"[{t}]({m.Groups[1].Value})"; },
-            RegexOptions.Singleline | RegexOptions.IgnoreCase);
-        h = Regex.Replace(h, @"<(br|hr)\b[^>]*>|</(p|div|section|article|tr|table|ul|ol|pre|blockquote|h[1-6]|li)\s*>", "\n", RegexOptions.IgnoreCase);
-        h = Regex.Replace(h, @"<[^>]+>", "");
-        h = WebUtility.HtmlDecode(h);
-        h = Regex.Replace(h, @"[ \t\f\v ]+", " ");
-        h = Regex.Replace(h, @" *\n *", "\n");
-        h = Regex.Replace(h, @"\n{3,}", "\n\n");
-        return h.Trim();
-    }
+    internal static string HtmlToText(string html) => WebText.HtmlToText(html);
 }
