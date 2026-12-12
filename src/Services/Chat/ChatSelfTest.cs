@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Windows;
 using Maison.Controls;
+using Maison.Models;
 using Maison.Services.AirLlm;
 
 namespace Maison.Services.Chat;
@@ -46,7 +47,9 @@ public static class ChatSelfTest
         }
         catch { /* no Ollama: use the stub */ }
 
-        IChatBackend backend = model is null ? new StubBackend() : new OllamaChatBackend();
+        // With a big model picked the message must reach its engine, so the in-process stub is never used then.
+        bool big = AirLlm.AirLlm.ChatActive;
+        IChatBackend backend = model is null && !big ? new StubBackend() : new OllamaChatBackend();
         var env = AirLlmRouting.Wrap(new ChatEnvironment(
             Model: () => Task.FromResult<(string BaseUrl, string Model, int Ctx)?>((OllamaClient.BaseUrl, model ?? "stub", 8192)),
             HasVision: _ => Task.FromResult(false),
@@ -85,13 +88,24 @@ public static class ChatSelfTest
             var open = await StateAsync(viewer);
             await viewer.CaptureAsync(Path.Combine(dir, "chat-sidebar.png"));
 
+            // Big model: a second message must be answered too, and the reply has to be the engine's own.
+            var bigResult = "";
+            if (big)
+            {
+                await viewer.EvalAsync("maisonTest.send('And once more.')");
+                var again = await WaitAsync(viewer, "(() => { const s = JSON.parse(maisonTest.state()); return !s.busy && s.count >= 4 && !!s.reply; })()", TimeSpan.FromSeconds(120));
+                var second = Str(await StateAsync(viewer), "reply");
+                var title = hub.List(null).FirstOrDefault()?.Title ?? "";
+                bigResult = $" bigEngine={Str(state, "reply").Contains("stub reply to: Say hello")} secondAnswered={again && second.Contains("And once more")} title=\"{title}\"";
+            }
+
             var reply = state.TryGetProperty("reply", out var r) && r.ValueKind == JsonValueKind.String ? r.GetString()! : "";
             var error = state.TryGetProperty("error", out var er) && er.ValueKind == JsonValueKind.String ? er.GetString() : null;
             var saved = Directory.Exists(chats) && Directory.EnumerateFiles(chats, "*.json").Any(f => Path.GetFileName(f) != "water.json");
-            return $"CHAT: replied={done && reply.Length > 0 && error is null} saved={saved} chars={reply.Length} model={model ?? "stub"} " +
+            return $"CHAT: replied={done && reply.Length > 0 && error is null} saved={saved} chars={reply.Length} model={(big ? AppConfig.Current.AirLlmActiveModel : model ?? "stub")} " +
                    $"pill=\"{Str(state, "pill")}\" footer=\"{Str(state, "footer")}\" water=\"{Str(state, "water")}\" " +
                    $"sidebarOpened={open.GetProperty("railOpen").GetBoolean()} listItems={open.GetProperty("listItems").GetInt32()} " +
-                   $"pageErrors={state.GetProperty("errs").GetArrayLength()}" + (error is null ? "" : $" error=\"{error}\"");
+                   $"pageErrors={state.GetProperty("errs").GetArrayLength()}" + (error is null ? "" : $" error=\"{error}\"") + bigResult;
         }
         finally
         {

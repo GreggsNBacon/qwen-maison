@@ -138,6 +138,8 @@ public static class AirLlmRouting
         },
         HasVision = model => IsBig(model) ? Task.FromResult(false) : inner.HasVision(model),
         PoolUrlFor = id => AirLlm.ChatActive && AirLlmSidecar.BaseUrl is { } u ? u : inner.PoolUrlFor(id),
+        // A title costs a big model minutes, and the next message would wait behind it.
+        ModelTitle = model => !IsBig(model) && inner.ModelTitle(model),
     };
 
     private static bool IsBig(string model) =>

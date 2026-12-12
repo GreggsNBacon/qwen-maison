@@ -240,6 +240,23 @@ public sealed class ChatHubTests : IDisposable
     }
 
     [Fact]
+    public async Task Slow_model_is_not_asked_for_a_title()
+    {
+        _backend.CompleteResult = "Made by the model";
+        _hub.Dispose();
+        _hub = new ChatHub(_store, _water, _backend, new ChatEnvironment(
+            Model: () => Task.FromResult<(string BaseUrl, string Model, int Ctx)?>(("http://localhost:1", "big-model", _ctx)),
+            HasVision: _ => Task.FromResult(false),
+            ReadLinks: () => false,
+            PoolUrlFor: _ => "http://localhost:1")
+        { ModelTitle = model => model != "big-model" });
+
+        var saved = await SendAndWait("Please help me plan a trip to Lisbon next spring");
+
+        Assert.Equal("Please help me plan a trip", saved.Title);
+    }
+
+    [Fact]
     public async Task Delete_while_busy_refused()
     {
         _backend.Gate = new TaskCompletionSource();

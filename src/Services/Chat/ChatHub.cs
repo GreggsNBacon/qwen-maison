@@ -15,7 +15,11 @@ public sealed record ChatEnvironment(
     Func<Task<(string BaseUrl, string Model, int Ctx)?>> Model,
     Func<string, Task<bool>> HasVision,
     Func<bool> ReadLinks,
-    Func<string, string> PoolUrlFor);
+    Func<string, string> PoolUrlFor)
+{
+    /// <summary>Whether this model is asked to write the chat's title. Models too slow for that get the first words of the message.</summary>
+    public Func<string, bool> ModelTitle { get; init; } = _ => true;
+}
 
 /// <summary>Something viewers of the chat should show. Raised on background threads.</summary>
 public abstract record HubEvent
@@ -400,14 +404,15 @@ public sealed class ChatHub(ChatStore store, WaterMeter water, IChatBackend back
             first = conv.Messages.FirstOrDefault(x => x.Role == "user")?.Text ?? "";
         }
 
-        string title;
+        var title = "";
+        if (env.ModelTitle(model))
         try
         {
             var prompt = $"Write a short title (3 to 6 words, no quotes) for a chat that starts with: {(first.Length > 300 ? first[..300] : first)}";
             var answer = await backend.CompleteAsync(env.PoolUrlFor(conv.Id), model, prompt, _shutdown.Token);
             title = answer.Trim().Split('\n')[0].Trim();
         }
-        catch { title = ""; }
+        catch { /* the first words will do */ }
         if (title.Length == 0) title = string.Join(' ', first.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Take(6));
         if (title.Length > 60) title = title[..60].TrimEnd();
         if (title.Length == 0) return;
