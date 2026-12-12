@@ -119,6 +119,33 @@ There are no unit tests; the self-test is the test suite.
 - *Sharing* (`AiSharing`): one elevated PowerShell script opens TCP 11435 and UDP 11436 for `LocalSubnet` and
   `100.64.0.0/10` on Private/Domain, disables Windows' broad "allow ollama.exe from anywhere" rules, and optionally marks
   Public networks Private.
+**Big models (AirLLM)** (`src/Services/AirLlm`, `src/Assets/airllm/sidecar.py`, opt-in, Settings → Big models).
+- *Environment*: `AirLlmInstaller` downloads a pinned `uv` (`AirLlm.UvVersion`, SHA-256 from the release's `.sha256` file) into
+  `<config>\airllm\bin`, makes `<config>\airllm\venv` (Python from uv, cached in `airllm\python`), then installs torch
+  (CUDA 12.8 wheels when `nvidia-smi` answers) and `airllm>=Min,<MaxExclusive`. Everything stays under `<config>\airllm`;
+  `UV_*`/`HF_HOME` are set per process. Models live in `AirLlmModelsFolder` (default `airllm\models\hf`); AirLLM keeps its layer
+  shards inside the snapshot, so deleting the model folder removes both.
+- *Sidecar*: `sidecar.py` is embedded, extracted on start and run by `AirLlmSidecar` on a free `127.0.0.1` port, one model and one
+  request at a time. It speaks Ollama's wire format (`/api/chat` NDJSON incl. `thinking`, `/api/tags`, `/api/show` with
+  `airllm.context_length` = `--max-seq-len`, `/maison/status`) so `OllamaChatBackend` is reused unchanged. Request bodies may be
+  chunked (.NET sends them that way). It exits after `AirLlmIdleMinutes` idle and when maison exits (`App.OnExit`). `--stub`
+  answers with canned text and imports no torch.
+- *Routing*: `AirLlmRouting.Wrap(ChatEnvironment)` — when `AirLlm.ChatActive` (enabled, installed, a model picked) `Model()` starts the
+  sidecar and returns its URL/model/`AirLlmContext`, `PoolUrlFor` returns the sidecar URL and `HasVision` is false; otherwise the
+  inner environment is used. Whoever builds the `ChatEnvironment` must pass it through `Wrap`. Claude Code and Qwen Code never use it.
+- *AirLLM updates*: `ComponentUpdates` compares `AirLlmInstalledVersion` with the latest `lyogavin/airllm` GitHub release
+  (`MAISON_AIRLLM_UPDATE_URL` overrides, for tests). Only versions in `AirLlm.Min..MaxExclusive` install automatically
+  (`AirLlmAutoUpdate`); after an update the sidecar must start and answer, otherwise the old version is reinstalled.
+- *Self-test*: `maison.exe --selftest <dir> --airllm <python.exe>` (use the published exe; scratch `MAISON_CONFIG_DIR`) tests the stub sidecar,
+  routing, update rules and the self-update swap and rollback. It doesn't download or run a real model.
+
+**maison updates** (`UpdateCheck`, `SelfUpdater`). `UpdateCheck` reads the latest non-pre-release GitHub release. With *Install
+updates automatically* (`AutoUpdateMaison`) or when the title-bar button is clicked, `SelfUpdater.StageAsync` downloads the exe to
+`<config>\updates`, checks it against the 64-hex SHA-256 in the release notes (no checksum there: the button just opens the release
+page) and records it in `pending.txt`. When maison exits (`App.OnExit`), the staged exe is started as `--apply-update <staged> <target> <pid>`:
+it waits for the old process, moves the old exe to `maison.exe.old`, copies itself over, starts it and, if that exits non-zero within
+30 s, puts the old one back. The checksum catches broken downloads only; there is no code signing.
+
 **Terminals.** Each tab is a Windows pseudo console (ConPTY) drawn by xterm.js (WebGL) in WebView2, so full-screen TUIs
 behave as in Windows Terminal. Sessions live in `TerminalHub` and any number of viewers attach (tabs, pop-outs, the phone
 portal). Output is sent in whole frames: the hub waits for a pause and holds longer while a redraw is unfinished
@@ -180,6 +207,8 @@ an accent shade when the accent changes.
 | `src/Services/StatsService.cs`, `HealthAdvice.cs` | CPU/RAM/GPU and per-app VRAM/GPU polling; the VRAM-crowding warning |
 | `src/Services/AppServices.cs` | Version, accent theming, idle notifications |
 | `src/Services/AutoStart.cs` | Start with Windows: the `HKCU\…\Run` entry, repointed if its exe was deleted |
+| `src/Services/SelfUpdater.cs` | Downloads, verifies and swaps in a new maison exe (see **maison updates**) |
+| `src/Services/AirLlm/` | Big models: `AirLlm` (paths, catalog), `AirLlmInstaller`, `AirLlmSidecar` + `AirLlmRouting`, `ComponentUpdates`, `AirLlmSelfTest` |
 | `src/Services/UpdateCheck.cs` | Compares this version with the latest GitHub release (title-bar button, Settings → Updates) |
 | `src/Services/AiSharing.cs` | Making this PC an AI PC: firewall rules, starting/stopping the pool service |
 | `src/Services/Pool/` | AI pool: `PoolHost` (AI PC service), `AiPool` (discovery, pairing, status), `PoolRelay` (routing), `PoolProtocol` |

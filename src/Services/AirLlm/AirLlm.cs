@@ -59,6 +59,7 @@ public static class AirLlm
         ["UV_NO_CONFIG"] = "1",
         ["HF_HOME"] = HfHome,
         ["HF_HUB_DISABLE_TELEMETRY"] = "1",
+        ["HF_HUB_DISABLE_SYMLINKS_WARNING"] = "1",
         ["PYTHONUNBUFFERED"] = "1",
         ["PYTHONIOENCODING"] = "utf-8",
     };

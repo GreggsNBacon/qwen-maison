@@ -2,7 +2,7 @@
 
 maison.exe includes the following third-party software. Each is used under its licence, reproduced below.
 
-maison doesn't bundle or redistribute Ollama, Claude Code, Node.js, Qwen Code or any AI model. Setup downloads each
+maison doesn't bundle or redistribute Ollama, Claude Code, Node.js, Qwen Code, uv, Python, PyTorch, AirLLM or any AI model. Setup downloads each
 one from its official source and installs it on your PC. Each is covered by its own licence and terms.
 
 ---
@@ -164,3 +164,11 @@ WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEM
 COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
 OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
+
+---
+
+## Optional big-model tools (downloaded on request, not included in maison.exe)
+If you turn on **Settings → Big models**, maison downloads these from their official sources into its own folder. They are
+covered by their own licences: [uv](https://github.com/astral-sh/uv) (MIT or Apache-2.0), [Python](https://www.python.org/) (PSF),
+[PyTorch](https://pytorch.org/) (BSD-3-Clause), [AirLLM](https://github.com/lyogavin/airllm) (Apache-2.0) and their dependencies.
+Models you choose to download carry their own licences (for example Apache-2.0 or the Qwen licence on each model's Hugging Face page).

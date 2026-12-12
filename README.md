@@ -28,6 +28,13 @@ maison sets up [Ollama](https://ollama.com) and a Qwen model sized for your grap
   If another app is hogging graphics memory and slowing the AI down, maison warns you and shows which app it is.
 - **Models made easy.** Browse models that fit your GPU, install them with a progress bar, and see which ones you
   haven't used in a while so you can free up disk space. You can even move all models to a bigger drive.
+- **Big models, if you're patient (experimental).** In **Settings → Big models**, switch on [AirLLM](https://github.com/lyogavin/airllm)
+  to run models far too big for your graphics card in Chat. It reads the model one layer at a time from disk, so it needs a lot of
+  disk space (hundreds of GB) and answers slowly (seconds per word). Off by default; nothing extra is installed until you turn it on.
+  Only Chat uses it; Claude Code and Qwen Code keep using your normal model.
+- **Updates that install themselves (optional).** maison tells you when a new version is out. Turn on **Install updates
+  automatically** in Settings and it downloads the new version, checks it, installs it when you next close maison, and goes back to
+  the old one if the new one won't start. The AirLLM add-on can update the same way.
 - **An AI pool for the whole house.** Run models on the PCs with the best graphics cards and use them from your laptop or
   other PCs. maison finds them on its own, sends work to whichever is free, and lets you manage their models from one page.
 - **Use it from your phone.** Check on a long task, or type to the agent, from your phone's browser on your home Wi-Fi.
