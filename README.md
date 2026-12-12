@@ -219,6 +219,11 @@ That makes `dist\maison-<version>.exe`. Or open the folder in maison and ask Qwe
 self-test"*: the repository includes instructions for AI agents. Details, testing and how it works:
 [docs/DEVELOPING.md](docs/DEVELOPING.md).
 
+## Credits
+- **[AirLLM](https://github.com/lyogavin/airllm)** by [lyogavin](https://github.com/lyogavin) and contributors (Apache-2.0) is what makes
+  **Big models** work: it runs models far larger than your graphics card's memory by loading them one layer at a time. maison
+  downloads it, unmodified, only when you turn big models on.
+
 ## Legal
 - **Unofficial.** maison is an independent project. It isn't affiliated with, endorsed by or sponsored by Anthropic,
   Alibaba Cloud / the Qwen team, Ollama or NVIDIA. "Claude", "Claude Code", "Qwen" and "Ollama" are trademarks of their
