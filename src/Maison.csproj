@@ -10,7 +10,7 @@
     <UseWindowsForms>true</UseWindowsForms>
     <AssemblyName>maison</AssemblyName>
     <RootNamespace>Maison</RootNamespace>
-    <Version>0.0.9</Version>
+    <Version>0.0.9.1</Version>
     <Product>maison</Product>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\brand\maison.ico</ApplicationIcon>
@@ -50,6 +50,7 @@
     <EmbeddedResource Include="Assets\Repair-Ollama.ps1" LogicalName="Repair-Ollama.ps1" />
     <!-- xterm.js (MIT) for the in-app terminal; served offline from the exe -->
     <EmbeddedResource Include="Assets\terminal\*.js;Assets\terminal\*.css" LogicalName="terminal/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Assets\airllm\sidecar.py" LogicalName="airllm/sidecar.py" />
     <!-- phone web portal pages -->
     <EmbeddedResource Include="Assets\portal\*.html;Assets\portal\*.png" LogicalName="portal/%(Filename)%(Extension)" />
   </ItemGroup>

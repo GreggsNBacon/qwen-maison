@@ -214,6 +214,26 @@ public sealed class AppConfig
     /// <summary>Look for a newer maison on GitHub at start-up and once a day.</summary>
     public bool CheckForUpdates { get; set; } = true;
 
+    // Big models (AirLLM, opt-in)
+    /// <summary>Big models are switched on: the private Python environment is installed and Chat may use them.</summary>
+    public bool AirLlmEnabled { get; set; }
+    /// <summary>The big model (Hugging Face repo id) Chat uses; empty = Chat uses Ollama as usual.</summary>
+    public string AirLlmActiveModel { get; set; } = "";
+    /// <summary>Big models downloaded and ready (repo ids).</summary>
+    public List<string> AirLlmModels { get; set; } = [];
+    /// <summary>Where big models are stored; empty = under maison's own folder.</summary>
+    public string AirLlmModelsFolder { get; set; } = "";
+    public int AirLlmIdleMinutes { get; set; } = 10;
+    /// <summary>Longest conversation a big model sees, in tokens (memory use grows with it).</summary>
+    public int AirLlmContext { get; set; } = 4096;
+    /// <summary>"", "4bit" or "8bit": shrinks layers on disk and speeds up loading.</summary>
+    public string AirLlmCompression { get; set; } = "";
+    /// <summary>Install newer AirLLM releases by themselves (within the tested range).</summary>
+    public bool AirLlmAutoUpdate { get; set; }
+    public string AirLlmInstalledVersion { get; set; } = "";
+    /// <summary>Download and install new maison releases by themselves, applied when maison next starts.</summary>
+    public bool AutoUpdateMaison { get; set; }
+
     // AI pool
     /// <summary>Stable id for this PC in AI pools (so a PC is recognised when its address changes).</summary>
     public string MachineId { get; set; } = Guid.NewGuid().ToString("N");

@@ -158,7 +158,8 @@ public static class Installer
     }
 
     /// <summary>Runs a process hidden, streaming its output lines to <paramref name="log"/>. Uses the fresh PATH.</summary>
-    public static async Task<int> RunAsync(string file, IEnumerable<string> args, Action<string> log, CancellationToken ct)
+    public static async Task<int> RunAsync(string file, IEnumerable<string> args, Action<string> log, CancellationToken ct,
+        IDictionary<string, string>? env = null)
     {
         var psi = new ProcessStartInfo(file)
         {
@@ -168,6 +169,7 @@ public static class Installer
         };
         foreach (var a in args) psi.ArgumentList.Add(a);
         psi.Environment["PATH"] = SystemProbe.FreshPath;
+        if (env is not null) foreach (var kv in env) psi.Environment[kv.Key] = kv.Value;
 
         using var p = new Process { StartInfo = psi, EnableRaisingEvents = true };
         void OnLine(object _, DataReceivedEventArgs e)
