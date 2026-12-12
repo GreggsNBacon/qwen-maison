@@ -95,8 +95,12 @@ public static class ChatSelfTest
                 await viewer.EvalAsync("maisonTest.send('And once more.')");
                 var again = await WaitAsync(viewer, "(() => { const s = JSON.parse(maisonTest.state()); return !s.busy && s.count >= 4 && !!s.reply; })()", TimeSpan.FromSeconds(120));
                 var second = Str(await StateAsync(viewer), "reply");
-                var title = hub.List(null).FirstOrDefault()?.Title ?? "";
-                bigResult = $" bigEngine={Str(state, "reply").Contains("stub reply to: Say hello")} secondAnswered={again && second.Contains("And once more")} title=\"{title}\"";
+                // Only the stub engine's words are known in advance; a real model just has to answer.
+                var stub = AirLlmSidecar.StubPython is not null;
+                var first = Str(state, "reply");
+                bigResult = $" bigEngine={AirLlmSidecar.BaseUrl is not null && first.Length > 0 && (!stub || first.Contains("stub reply to: Say hello"))}" +
+                    $" secondAnswered={again && second.Length > 0 && second != first && (!stub || second.Contains("And once more"))}";
+                bigResult += $" title=\"{hub.List(null).FirstOrDefault()?.Title}\"";
             }
 
             var reply = state.TryGetProperty("reply", out var r) && r.ValueKind == JsonValueKind.String ? r.GetString()! : "";
