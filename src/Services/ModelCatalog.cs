@@ -9,13 +9,14 @@ public sealed record CatalogModel(string Tag, double SizeGb, string Title, strin
 public enum Fit { Gpu, Tight, Cpu, TooBig }
 
 /// <summary>
-/// Curated Qwen models from the Ollama library (sizes as listed on ollama.com/library, Nov 2026).
+/// Curated Qwen models from the Ollama library (sizes as listed on ollama.com/library, Dec 2026).
 /// Anything else can still be pulled by name from the Models page.
 /// </summary>
 public static class ModelCatalog
 {
     public static readonly CatalogModel[] All =
     [
+        new("qwen4:35b-a3b", 36, "Qwen 4 · 35B MoE", "Newest Qwen: 1M context, vision, tools, thinking. A 36 GB download, but only 3B parameters are active, so it runs at a usable speed even when part of it sits in RAM. Best with a 24 GB card and 32 GB of RAM."),
         new("qwen3.8:27b", 18, "Qwen 3.8 · 27B", "Newest Qwen. Strong at coding and agentic work; vision, tools and thinking. Best pick for 24 GB cards."),
         new("qwen3.5:9b", 6.6, "Qwen 3.5 · 9B", "Best balance for 10–16 GB cards. Fast and capable, 256K context."),
         new("qwen3.5:4b", 3.3, "Qwen 3.5 · 4B", "Small and quick. Good for 6–8 GB cards or as a fast helper model."),
