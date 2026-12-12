@@ -132,7 +132,7 @@ There are no unit tests; the self-test is the test suite.
   answers with canned text and imports no torch.
 - *Routing*: `AirLlmRouting.Wrap(ChatEnvironment)` — when `AirLlm.ChatActive` (enabled, installed, a model picked) `Model()` starts the
   sidecar and returns its URL/model/`AirLlmContext`, `PoolUrlFor` returns the sidecar URL and `HasVision` is false; otherwise the
-  inner environment is used. Whoever builds the `ChatEnvironment` must pass it through `Wrap`. Claude Code and Qwen Code never use it.
+  inner environment is used. `ChatService.Start` applies `Wrap`. Claude Code and Qwen Code never use it.
 - *AirLLM updates*: `ComponentUpdates` compares `AirLlmInstalledVersion` with the latest `lyogavin/airllm` GitHub release
   (`MAISON_AIRLLM_UPDATE_URL` overrides, for tests). Only versions in `AirLlm.Min..MaxExclusive` install automatically
   (`AirLlmAutoUpdate`); after an update the sidecar must start and answer, otherwise the old version is reinstalled.
@@ -145,6 +145,19 @@ updates automatically* (`AutoUpdateMaison`) or when the title-bar button is clic
 page) and records it in `pending.txt`. When maison exits (`App.OnExit`), the staged exe is started as `--apply-update <staged> <target> <pid>`:
 it waits for the old process, moves the old exe to `maison.exe.old`, copies itself over, starts it and, if that exits non-zero within
 30 s, puts the old one back. The checksum catches broken downloads only; there is no code signing.
+
+**Chat** (`src/Services/Chat`, `src/Assets/chat`, `src/Controls/ChatViewer.cs`, `ChatPanel.cs`, `src/MainWindow.Chat.cs`).
+- `ChatHub` (one per app, via `ChatService`) owns conversations and replies in progress; `ChatStore` keeps one JSON file per
+  chat under `<config>\chats`; `ContextFitter` trims to the model's window; `DocumentReader` reads PDF, Word, text, images and links.
+- The page is one HTML/JS app. In the app it runs in WebView2 from the virtual host `https://chat.maison.internal/` (a secure
+  origin, so the microphone works); on a phone it is `/` of the portal and talks over `/ws/chat` (cookie and same-origin
+  checked; `/pc` is the old PC page). Both speak the JSON protocol in `ChatLink`.
+- The environment is built in `MainWindow.StartChat`: the Dashboard's model and window, one AI-pool relay address per chat,
+  and `AirLlmRouting.Wrap` (added by `ChatService.Start`) for big models.
+- Voice: the page records 16 kHz mono WAV; `Speech` transcribes it with Whisper.net (CPU). The model downloads to
+  `%LOCALAPPDATA%\Maison\whisper` on first use; the native runtime is embedded in the exe and unpacked there too.
+- Self-test: `--chat` (sends a real message if a model is installed, screenshots the page); `--simple` checks the simple view
+  opens on the chat. Unit tests: `dotnet test tests\Maison.Tests`.
 
 **Terminals.** Each tab is a Windows pseudo console (ConPTY) drawn by xterm.js (WebGL) in WebView2, so full-screen TUIs
 behave as in Windows Terminal. Sessions live in `TerminalHub` and any number of viewers attach (tabs, pop-outs, the phone
@@ -219,6 +232,8 @@ an accent shade when the accent changes.
 | `src/Services/ReaderMcp.cs` | The built-in page reader: `maison.exe --mcp-reader`, an MCP server on stdin/stdout |
 | `src/Controls/TerminalViewer.cs` | A WebView2 view onto a shared session (tabs and pop-outs) |
 | `src/Controls/ArcGauge.cs` | Animated arc gauge with the AI's share |
+| `src/Services/Chat/` | The chat: hub, store, protocol (`ChatLink`), context fitting, documents, voice (`Speech`) |
+| `src/Assets/chat/` | The chat page (HTML, CSS, JS, vendored marked and DOMPurify) |
 | `src/Views/` | Simple view, Models, Setup, Terminals, System, Extensions and Settings pages; toast window |
 | `src/Models/Models.cs` | Settings (`AppConfig`, `LaunchOptions`) and small data types |
 | `src/MainWindow.xaml(.cs)` | Shell, title bar, sidebar, Dashboard and the self-test (WPF-UI 4.3) |

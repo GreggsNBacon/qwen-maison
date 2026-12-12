@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
+using Maison.Controls;
 using Maison.Services.AirLlm;
 using Maison.Services.Chat;
 using Maison.Models;
@@ -265,6 +266,8 @@ public partial class SimpleView : UserControl
         ReadyPanel.Visibility = Visibility.Visible;
         await Chat.ShowChatAsync(focus: true);
     }
+
+    public ChatViewer? ChatViewer => Chat.Viewer;
 
     /// <summary>The pill in the header: where the AI is and whether it can answer.</summary>
     public void ShowChatStatus(ChatStatusInfo s)

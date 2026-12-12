@@ -1324,19 +1324,29 @@ public partial class MainWindow : FluentWindow, IShell
             termResult += $" afterClose={TerminalsPage.Count} hubSessions={TerminalHub.Sessions.Count}";
         }
 
-        // Optional: --simple exercises the simple view: ready tick + live Qwen terminal, and previews of the progress screen.
+        // Optional: --simple exercises the simple view: it opens on the chat; then previews of the progress screen.
         var simpleResult = "";
         if (args.Contains("--simple"))
         {
             var before = _config.UiMode;
             SetSimpleMode(true);
             Activate();
-            for (int i = 0; i < 40 && TerminalHub.Sessions.All(s => !s.IsRunning); i++) await Task.Delay(500);
-            await Task.Delay(12000);   // Qwen Code's UI comes up
-            await SnapWithTerminalsAsync(Path.Combine(dir, "simple-ready.png"));
-            var qs = TerminalHub.Sessions.FirstOrDefault(s => s.Kind == "qwen");
+            var page = "";
+            for (int i = 0; i < 60 && page.Length == 0; i++)
+            {
+                await Task.Delay(500);
+                if (SimplePage.ChatViewer is not { } v) continue;
+                try
+                {
+                    var got = await v.EvalAsync("window.maisonTest && window.maisonTest.ready ? 'secure=' + window.isSecureContext + ' mic=' + !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) + ' micButton=' + !document.getElementById('btn-mic').hidden + ' errors=' + window.__errs.length : ''");
+                    page = got.Trim('"');
+                }
+                catch { /* page still loading */ }
+            }
+            if (SimplePage.ChatViewer is { } shown) await shown.CaptureAsync(Path.Combine(dir, "simple-chat.png"));
+            Snap(Path.Combine(dir, "simple-ready.png"));
             simpleResult = $"SIMPLE: readyShown={SimplePage.FindName("ReadyPanel") is FrameworkElement { Visibility: Visibility.Visible }} " +
-                           $"qwenSessionRunning={qs?.IsRunning == true} qwenOutput={qs?.History.Length ?? 0}chars tabMirrored={TerminalsPage.Count > 0}";
+                           $"chatPage=\"{page}\" noQwenSessionStarted={TerminalHub.Sessions.All(t => t.Kind != "qwen")}";
             SimplePage.PreviewProgress(SetupPage.ModelStep, 37, "6.1 of 16.5 GB", "pulling 3f1a8c2e9b47… 37% (98 MB/s)");
             await Task.Delay(800);
             Snap(Path.Combine(dir, "simple-setup-model.png"));

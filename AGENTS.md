@@ -5,8 +5,8 @@ automatically; Claude Code reads it through `CLAUDE.md`). People: the full versi
 [`docs/DEVELOPING.md`](docs/DEVELOPING.md).
 
 ## What this is
-**maison**: a Windows desktop app (C# / WPF on .NET 10, WPF-UI 4.3) that installs Ollama and launches Claude Code,
-Qwen Code or a chat against local models. It ships as one self-contained exe. Source is in `src/`; the **Project layout**
+**maison**: a Windows desktop app (C# / WPF on .NET 10, WPF-UI 4.3) that installs Ollama and provides a chat and launches Claude Code
+or Qwen Code against local models. It ships as one self-contained exe. Source is in `src/`; the **Project layout**
 table in `docs/DEVELOPING.md` says which file does what, and **How it works** explains the tricky parts.
 
 ## Build
@@ -38,7 +38,7 @@ More checks (run the exe directly; see **Self-test** in `docs/DEVELOPING.md`): `
 `--simple`, `--accent`, `--toast`, `--launchopts`, `--portal <password>`. Set `MAISON_CONFIG_DIR` to a scratch folder
 first so the user's real settings (`%APPDATA%\Maison`) aren't changed.
 
-There are no unit tests; the self-test is the test suite. A build with errors, or a self-test that doesn't write
+Unit tests (the chat's logic): `dotnet test tests\Maison.Tests`. UI changes still need the self-test. A build with errors, or a self-test that doesn't write
 `selftest.txt`, is a failure. If it crashed, the reason is in Windows Event Viewer → Application (".NET Runtime").
 
 ## Rules

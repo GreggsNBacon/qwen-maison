@@ -15,7 +15,10 @@ maison sets up [Ollama](https://ollama.com) and a Qwen model sized for your grap
 ## What it does for you
 
 - **One button to get started.** Press **Start** and maison installs everything it needs, picks the right model for your
-  GPU and opens a ready-to-use Qwen terminal. It tells you what it's doing at every step, and skips anything you already have.
+  GPU and opens a chat you can use straight away. It tells you what it's doing at every step, and skips anything you already have.
+- **A chat anyone can use.** Ask things and get answers. Drop in a PDF, Word file or screenshot, paste a link, or press the
+  microphone and talk (speech is turned into text on your PC; the first use downloads a speech model of about 150 MB).
+  Chats are saved on your PC, and the same ones are on your phone.
 - **Private and free.** The AI runs on your own graphics card. After setup it works offline, with no usage limits and
   no per-token bills.
 - **Claude Code and Qwen Code, locally.** Use the coding agents you know against your own model. Your normal Claude Code
@@ -37,9 +40,9 @@ maison sets up [Ollama](https://ollama.com) and a Qwen model sized for your grap
   the old one if the new one won't start. The AirLLM add-on can update the same way.
 - **An AI pool for the whole house.** Run models on the PCs with the best graphics cards and use them from your laptop or
   other PCs. maison finds them on its own, sends work to whichever is free, and lets you manage their models from one page.
-- **Use it from your phone.** Check on a long task, or type to the agent, from your phone's browser on your home Wi-Fi.
+- **Use it from your phone.** Chat, check on a long task, or type to the agent, from your phone's browser on your home Wi-Fi.
   It needs a username and password (and, if you like, a code from an authenticator app), and it's encrypted.
-- **Simple or advanced.** New users get a calm view with one button and one terminal. Flip **Advanced** for the full
+- **Simple or advanced.** New users get one Start button and then the chat. Flip **Advanced** for the full
   controls: model and context choice, permissions, start-command options, extensions, colours and more.
 
 | Simple view | Terminals | Phone |
@@ -92,13 +95,17 @@ you want it.
 
 ## Using maison
 
-**Simple view.** One terminal, four plain stats (graphics card, AI memory, processor, memory) and a warning if
-something is slowing Qwen down. Sessions keep running when you switch views. The **Settings** button at the top opens
-all of maison's settings in their own window, so you don't need the advanced view to change them.
+**Simple view.** The chat, and nothing else to learn: a status pill says where the AI is running, and a banner warns you
+if something is slowing it down. The **Settings** button at the top opens all of maison's settings in their own window.
+
+**Chat.** Press **＋** for a new chat and **☰** for your earlier ones (right-click or long-press to rename or delete).
+Attach up to five files with 📎, drag them in or paste a picture. When you paste a link, maison fetches that page so the AI
+can read it; turn this off in Settings if you don't want it. A small counter shows the data-centre water you didn't use.
 
 **Advanced view:**
+- **Chat**: the same chat as the simple view.
 - **Dashboard**: health checks with one-click fixes (Start, Restart, Repair Ollama), live gauges, and launch buttons for
-  Claude Code, Qwen Code and plain Chat. Choose the model, how much it can keep in mind (context window; the default, **Model maximum**, uses the most the model supports, with 32K to 256K if you want less), the project
+  Claude Code and Qwen Code. Choose the model, how much it can keep in mind (context window; the default, **Model maximum**, uses the most the model supports, with 32K to 256K if you want less), the project
   folder, where it opens (a tab, Windows Terminal or PowerShell) and what the agent may do without asking.
 - **Terminals**: all sessions in tabs. Paste with Ctrl+V; copy by selecting and right-clicking. A dot on a tab means that
   agent has finished and is waiting.

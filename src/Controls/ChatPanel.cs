@@ -17,6 +17,8 @@ public sealed class ChatPanel : Grid
         ChatService.Changed += () => Dispatcher.BeginInvoke(() => { _viewer?.PushTheme(); _viewer?.PushStatus(); });
     }
 
+    public ChatViewer? Viewer => _viewer;
+
     public async Task ShowChatAsync(bool focus)
     {
         if (_viewer is null)
