@@ -27,7 +27,11 @@ public partial class SettingsView
             if ((string?)it.Tag == _c.AirLlmContext.ToString()) BigCtx.SelectedItem = it;
         if (BigCtx.SelectedItem is null) BigCtx.SelectedIndex = 1;
         BuildBigModels();
+        _ = ShowBigRecommendationAsync();
     }
+
+    private async Task ShowBigRecommendationAsync() =>
+        BigRecommend.Visibility = AirLlm.Recommended(await SystemProbe.QueryGpuAsync()) ? Visibility.Visible : Visibility.Collapsed;
 
     private void BigStatus(string text) => Dispatcher.Invoke(() => BigLog.Text = text);
 

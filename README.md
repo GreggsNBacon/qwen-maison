@@ -33,7 +33,7 @@ maison sets up [Ollama](https://ollama.com) and a Qwen model sized for your grap
   haven't used in a while so you can free up disk space. You can even move all models to a bigger drive.
 - **Big models, if you're patient (experimental).** In **Settings → Big models**, switch on [AirLLM](https://github.com/lyogavin/airllm)
   to run models far too big for your graphics card in Chat. It reads the model one layer at a time from disk, so it needs a lot of
-  disk space (hundreds of GB) and answers slowly (seconds per word). Off by default; nothing extra is installed until you turn it on.
+  disk space (hundreds of GB) and answers slowly (seconds per word). Off by default; nothing extra is installed until you turn it on. On a graphics card with less than 8 GB, maison suggests it once.
   Only Chat uses it; Claude Code and Qwen Code keep using your normal model.
 - **Updates that install themselves (optional).** maison tells you when a new version is out. Turn on **Install updates
   automatically** in Settings and it downloads the new version, checks it, installs it when you next close maison, and goes back to

@@ -48,6 +48,9 @@ public static class AirLlm
     public static string HfHome => Path.Combine(ModelsDir, "hf");
 
     public static bool Installed => AirLlmSidecar.StubPython is not null || (AppConfig.Current.AirLlmInstalledVersion.Length > 0 && File.Exists(PythonExe));
+    /// <summary>Graphics cards under 8 GB (nvidia-smi reports an 8 GB card as just under 8, hence 7.5).</summary>
+    public static bool Recommended(GpuInfo? gpu) => gpu is { TotalGb: > 0 and < 7.5 };
+
     /// <summary>Big models are on, installed and one is picked for Chat.</summary>
     public static bool ChatActive => AppConfig.Current is { AirLlmEnabled: true, AirLlmActiveModel.Length: > 0 } && Installed;
 

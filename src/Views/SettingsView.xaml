@@ -281,6 +281,9 @@
             Run models far too big for your graphics card in Chat, using AirLLM. It reads the model one layer at a time from disk, so it needs a lot of
             disk space and is slow (seconds per word), but it works. Only Chat uses it; Claude Code and Qwen Code keep using Ollama. Turning this on downloads about 3 GB of tools into maison's own folder.
           </TextBlock>
+          <TextBlock x:Name="BigRecommend" Visibility="Collapsed" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,8"
+                     Foreground="{DynamicResource MaisonAccentTextBrush}"
+                     Text="Recommended for this PC: your graphics card has less than 8 GB of memory, so this is the way to run larger models (slowly)." />
           <ui:ToggleSwitch x:Name="BigOn" Content="Turn on big models" Click="BigOn_Click" />
           <ProgressBar x:Name="BigProgress" Height="4" Margin="0,10,0,0" Visibility="Collapsed" Maximum="100" />
           <TextBlock x:Name="BigLog" FontSize="12.5" Margin="0,8,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />

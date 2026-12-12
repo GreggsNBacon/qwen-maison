@@ -233,6 +233,8 @@ public sealed class AppConfig
     /// <summary>Install newer AirLLM releases by themselves (within the tested range).</summary>
     public bool AirLlmAutoUpdate { get; set; }
     public string AirLlmInstalledVersion { get; set; } = "";
+    /// <summary>The one-time "try big models" suggestion for small graphics cards has been shown.</summary>
+    public bool AirLlmSuggested { get; set; }
     /// <summary>Download and install new maison releases by themselves, applied when maison next starts.</summary>
     public bool AutoUpdateMaison { get; set; }
 

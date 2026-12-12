@@ -134,6 +134,8 @@ There are no unit tests; the self-test is the test suite.
   sidecar and returns its URL/model/`AirLlmContext`, `PoolUrlFor` returns the sidecar URL and `HasVision` is false; otherwise the
   inner environment is used. `ModelTitle` is false too: a model-written title takes a big model minutes and the next message would
   wait behind it, so the title is the first words of the message. `ChatService.Start` applies `Wrap`. Claude Code and Qwen Code never use it.
+- *Suggestion*: `AirLlm.Recommended` (NVIDIA GPU under 7.5 GB, i.e. below an 8 GB card). `SuggestBigModelsAsync` asks once
+  (`AirLlmSuggested`) and Settings → Big models shows a "Recommended" line. Neither installs or enables anything.
 - *AirLLM updates*: `ComponentUpdates` compares `AirLlmInstalledVersion` with the latest `lyogavin/airllm` GitHub release
   (`MAISON_AIRLLM_UPDATE_URL` overrides, for tests). Only versions in `AirLlm.Min..MaxExclusive` install automatically
   (`AirLlmAutoUpdate`); after an update the sidecar must start and answer, otherwise the old version is reinstalled.

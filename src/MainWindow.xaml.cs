@@ -191,6 +191,7 @@ public partial class MainWindow : FluentWindow, IShell
     private async Task UpdateLoopAsync()
     {
         await Task.Delay(TimeSpan.FromSeconds(20));
+        try { await SuggestBigModelsAsync(); } catch (Exception ex) { Log("Big models suggestion: " + ex.Message); }
         while (true)
         {
             if (_config.CheckForUpdates) await CheckForUpdatesAsync(manual: false);
@@ -198,6 +199,26 @@ public partial class MainWindow : FluentWindow, IShell
                 try { Log(await SettingsPage.CheckAirLlmUpdateAsync(apply: true)); } catch { /* try again tomorrow */ }
             await Task.Delay(TimeSpan.FromHours(24));
         }
+    }
+
+    /// <summary>Once, on a PC with a small graphics card: suggest big models. Nothing is installed from here.</summary>
+    private async Task SuggestBigModelsAsync()
+    {
+        if (_config.AirLlmSuggested || _config.AirLlmEnabled || OllamaClient.IsRemote) return;
+        // Not over a start-with-Windows launch or first-run setup (Qwen Code is its last step): try again later.
+        if (!IsVisible || WindowState == WindowState.Minimized || _models.Count == 0 || Installer.QwenPath is null) return;
+        if (!Services.AirLlm.AirLlm.Recommended(await SystemProbe.QueryGpuAsync())) return;
+        _config.AirLlmSuggested = true;
+        _config.Save();
+        // A real window, not an in-page dialog: the chat's WebView2 would cover that.
+        var answer = System.Windows.MessageBox.Show(this,
+            "Your graphics card has less than 8 GB of memory, so only small models fit on it.\n\n" +
+            "Big models (AirLLM) can run much larger ones in Chat. They are very slow (seconds per word) and need " +
+            "about 3 GB of tools plus a lot of disk space for each model.\n\n" +
+            "Open Settings to have a look? Nothing is installed unless you turn it on.",
+            "Try big models?", System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Information,
+            System.Windows.MessageBoxResult.No);
+        if (answer == System.Windows.MessageBoxResult.Yes) ShowSettings();
     }
 
     public Task<string> CheckForUpdatesAsync(bool manual) => CheckForUpdatesAsync(manual, null);
