@@ -275,6 +275,45 @@
         </StackPanel>
       </ui:Card>
 
+      <!-- Big models (AirLLM) -->
+      <ui:Card Margin="0,0,0,12">
+        <StackPanel>
+          <TextBlock Text="Big models (AirLLM)" Style="{StaticResource H}" />
+          <TextBlock Style="{StaticResource Sub}">
+            Run models far too big for your graphics card in Chat, using AirLLM. It reads the model one layer at a time from disk, so it needs a lot of
+            disk space and is slow (seconds per word), but it works. Only Chat uses it; Claude Code and Qwen Code keep using Ollama. Turning this on downloads about 3 GB of tools into maison's own folder.
+          </TextBlock>
+          <ui:ToggleSwitch x:Name="BigOn" Content="Turn on big models" Click="BigOn_Click" />
+          <ProgressBar x:Name="BigProgress" Height="4" Margin="0,10,0,0" Visibility="Collapsed" Maximum="100" />
+          <TextBlock x:Name="BigLog" FontSize="12.5" Margin="0,8,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+          <StackPanel x:Name="BigPanel" Visibility="Collapsed" Margin="0,12,0,0">
+            <TextBlock Text="Models" Style="{StaticResource SectionLabel}" />
+            <StackPanel x:Name="BigModelsList" />
+            <TextBlock Text="Longest conversation (memory use grows with it)" Style="{StaticResource SectionLabel}" Margin="0,14,0,4" />
+            <ComboBox x:Name="BigCtx" Width="200" HorizontalAlignment="Left" SelectionChanged="BigCtx_Changed">
+              <ComboBoxItem Content="2,048 tokens" Tag="2048" />
+              <ComboBoxItem Content="4,096 tokens" Tag="4096" />
+              <ComboBoxItem Content="8,192 tokens" Tag="8192" />
+              <ComboBoxItem Content="16,384 tokens" Tag="16384" />
+            </ComboBox>
+            <TextBlock Text="Try it" Style="{StaticResource SectionLabel}" Margin="0,14,0,4" />
+            <Grid>
+              <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+              <ui:TextBox x:Name="BigTryBox" PlaceholderText="Ask the picked big model something short" />
+              <ui:Button x:Name="BigTryBtn" Grid.Column="1" Content="Ask" Margin="8,0,0,0" Click="BigTry_Click" />
+            </Grid>
+            <TextBlock x:Name="BigTryOut" FontSize="12.5" Margin="0,8,0,0" TextWrapping="Wrap" />
+            <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+              <TextBlock x:Name="BigVersion" VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+              <ui:Button x:Name="BigUpdateBtn" Content="Check for AirLLM update" Margin="12,0,0,0" Click="BigUpdate_Click" />
+              <ui:Button Content="Repair" Margin="8,0,0,0" Click="BigRepair_Click" ToolTip="Reinstalls the Python environment. Downloaded models are kept." />
+            </StackPanel>
+            <ui:ToggleSwitch x:Name="BigAutoUpdate" Content="Keep AirLLM up to date" Margin="0,10,0,0" Click="BigAutoUpdate_Click"
+                             ToolTip="Installs newer AirLLM releases from GitHub (only versions maison was written for) and undoes the update if the engine stops working." />
+          </StackPanel>
+        </StackPanel>
+      </ui:Card>
+
       <!-- Updates -->
       <ui:Card Margin="0,0,0,12">
         <StackPanel>
@@ -283,6 +322,8 @@
                      Text="maison looks for a newer version on GitHub when it starts and once a day. If there is one, a button in the title bar takes you to the download." />
           <ui:ToggleSwitch x:Name="AutoUpdateCheck" Content="Check for updates automatically" Click="AutoUpdate_Click"
                            ToolTip="Asks GitHub for the latest maison release. Nothing about you or this PC is sent." />
+          <ui:ToggleSwitch x:Name="AutoUpdateInstall" Content="Install updates automatically" Margin="0,10,0,0" Click="AutoUpdate_Click"
+                           ToolTip="Downloads a new release, checks its checksum and installs it the next time you close maison. If the new version won't start, the old one comes back." />
           <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
             <ui:Button x:Name="BtnCheckUpdate" Content="Check now" Icon="{ui:SymbolIcon ArrowSync24}" Click="CheckUpdate_Click" />
             <TextBlock x:Name="UpdateState" VerticalAlignment="Center" Margin="12,0,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />

@@ -60,6 +60,7 @@ public partial class MainWindow : FluentWindow, IShell
         TitleVersion.Text = "v" + AppInfo.Version;
         if (Environment.GetCommandLineArgs().All(a => a != "--selftest"))
         {
+            SelfUpdater.LoadPending();
             _ = UpdateLoopAsync();
             AutoStart.Refresh();
         }
@@ -191,6 +192,8 @@ public partial class MainWindow : FluentWindow, IShell
         while (true)
         {
             if (_config.CheckForUpdates) await CheckForUpdatesAsync(manual: false);
+            if (_config.AirLlmEnabled && _config.AirLlmAutoUpdate)
+                try { Log(await SettingsPage.CheckAirLlmUpdateAsync(apply: true)); } catch { /* try again tomorrow */ }
             await Task.Delay(TimeSpan.FromHours(24));
         }
     }
@@ -216,17 +219,68 @@ public partial class MainWindow : FluentWindow, IShell
             UpdateButton.Visibility = Visibility.Collapsed;
             return $"You have the latest version ({mine}).";
         }
-        UpdateButton.Content = $"Update to {_update.Version}";
-        UpdateButton.ToolTip = $"maison {_update.Version} is out (you have {mine}). Opens the download page.";
+        bool staged = SelfUpdater.Pending is { } sp && sp.EndsWith($"maison-{_update.Version}.exe", StringComparison.OrdinalIgnoreCase);
+        UpdateButton.Content = staged ? $"Restart to update to {_update.Version}" : $"Update to {_update.Version}";
+        UpdateButton.ToolTip = staged ? $"maison {_update.Version} is downloaded and checked. Restarts maison to install it."
+            : SelfUpdater.CanInstall(_update) ? $"maison {_update.Version} is out (you have {mine}). Downloads, checks and installs it."
+            : $"maison {_update.Version} is out (you have {mine}). Opens the download page.";
         UpdateButton.Visibility = Visibility.Visible;
         Log($"maison {_update.Version} is available: {_update.PageUrl}");
-        if (!manual) Toast($"maison {_update.Version} is available", "Click Update in the title bar to download it.", ControlAppearance.Info, SymbolRegular.ArrowDownload24);
+        if (_config.AutoUpdateMaison && !staged && SelfUpdater.CanInstall(_update) && pretendVersion is null)
+            _ = StageUpdateAsync(_update, userAsked: false);
+        else if (!manual) Toast($"maison {_update.Version} is available", "Click Update in the title bar to install it.", ControlAppearance.Info, SymbolRegular.ArrowDownload24);
         return $"maison {_update.Version} is available (you have {mine}).";
+    }
+
+    private bool _staging;
+
+    /// <summary>Downloads and verifies the update. Quiet when automatic; the title-bar button follows along.</summary>
+    private async Task<bool> StageUpdateAsync(UpdateInfo u, bool userAsked)
+    {
+        if (_staging) return false;
+        _staging = true;
+        try
+        {
+            UpdateButton.IsEnabled = false;
+            var last = -1;
+            await SelfUpdater.StageAsync(u, new Progress<double>(p =>
+            {
+                if ((int)p / 10 != last) { last = (int)p / 10; UpdateButton.Content = $"Downloading {u.Version}… {(int)p}%"; }
+            }), CancellationToken.None);
+            UpdateButton.Content = $"Restart to update to {u.Version}";
+            UpdateButton.ToolTip = $"maison {u.Version} is downloaded and checked. Restarts maison to install it.";
+            if (!userAsked) Toast($"maison {u.Version} is ready", "It installs when you next close maison, or click Restart to update in the title bar.", ControlAppearance.Info, SymbolRegular.ArrowDownload24);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            UpdateButton.Content = $"Update to {u.Version}";
+            Toast("Couldn't download the update", ex.Message, ControlAppearance.Caution, SymbolRegular.Warning24);
+            return false;
+        }
+        finally { _staging = false; UpdateButton.IsEnabled = true; }
     }
 
     private async void UpdateButton_Click(object sender, RoutedEventArgs e)
     {
         if (_update is not { } u) return;
+        if (SelfUpdater.Pending is null && SelfUpdater.CanInstall(u))
+        {
+            if (!await ConfirmAsync($"Install maison {u.Version}?",
+                    $"You have {AppInfo.Version}. maison downloads the new version, checks it, then restarts to install it. Your settings and models are kept. " +
+                    "If the new version won't start, the old one comes back.", "Download and install", "Later")) return;
+            if (!await StageUpdateAsync(u, userAsked: true)) return;
+        }
+        if (SelfUpdater.Pending is not null)
+        {
+            var busy = TerminalsPage.RunningCount;
+            if (!await ConfirmAsync("Restart maison to update?",
+                    busy > 0 ? $"{busy} terminal session(s) are still running and will be ended." : "maison closes and opens again on the new version.",
+                    "Restart now", "Later")) return;
+            _confirmedClose = true;
+            Close();   // App.OnExit starts the swap
+            return;
+        }
         if (!await ConfirmAsync($"Download maison {u.Version}?",
                 $"You have {AppInfo.Version}. Your browser opens the release page; download maison-{u.Version}.exe there.\n\n" +
                 "To update: close maison, run the new exe and delete the old one. Your settings and models are kept.",

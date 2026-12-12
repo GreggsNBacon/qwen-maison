@@ -42,6 +42,8 @@ public partial class SettingsView : UserControl
         ModelsDirSub.Text = disk is { } d ? $"{d.FreeGb:N0} GB free of {d.TotalGb:N0} GB on {d.Drive}" : "";
         LoadLaunch();
         AutoUpdateCheck.IsChecked = _c.CheckForUpdates;
+        AutoUpdateInstall.IsChecked = _c.AutoUpdateMaison;
+        RefreshBig();
         RefreshAutoStart();
         if (UpdateState.Text.Length == 0) UpdateState.Text = $"This is maison {AppInfo.Version}.";
         _loading = false;
@@ -183,6 +185,7 @@ public partial class SettingsView : UserControl
     private void AutoUpdate_Click(object sender, RoutedEventArgs e)
     {
         _c.CheckForUpdates = AutoUpdateCheck.IsChecked == true;
+        _c.AutoUpdateMaison = AutoUpdateInstall.IsChecked == true;
         _c.Save();
     }
 
@@ -270,6 +273,7 @@ public partial class SettingsView : UserControl
         _loading = true;
         LoadLaunch();
         AutoUpdateCheck.IsChecked = _c.CheckForUpdates;
+        AutoUpdateInstall.IsChecked = _c.AutoUpdateMaison;
         RefreshAutoStart();
         if (UpdateState.Text.Length == 0) UpdateState.Text = $"This is maison {AppInfo.Version}.";
         _loading = false;

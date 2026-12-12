@@ -13,8 +13,27 @@ public partial class App : Application
     /// --pool-host: run only the AI pool service, with no window (for testing several AI PCs on one machine; use
     /// MAISON_CONFIG_DIR and MAISON_POOL_PORT per instance). Stops when the process is ended.
     /// </summary>
+    protected override void OnExit(ExitEventArgs e)
+    {
+        Services.AirLlm.AirLlmSidecar.Stop();
+        // An update staged earlier takes over as maison exits.
+        if (Services.SelfUpdater.Pending is not null) Services.SelfUpdater.LaunchHelper();
+        base.OnExit(e);
+    }
+
     protected override async void OnStartup(StartupEventArgs e)
     {
+        if (e.Args.Length >= 4 && e.Args[0] == Services.SelfUpdater.ApplyArg)
+        {
+            // The updater: swaps maison's exe once the old process has ended. No window. (Optional 5th+ args are for tests.)
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            base.OnStartup(e);
+            int.TryParse(e.Args[3], out var oldPid);
+            Environment.Exit(Services.SelfUpdater.RunHelper(e.Args[1], e.Args[2], oldPid, e.Args.Skip(4).ToArray()));
+            return;
+        }
+        if (e.Args.Length >= 2 && e.Args[0] == Services.SelfUpdater.ProbeExitArg)
+            Environment.Exit(int.TryParse(e.Args[1], out var probe) ? probe : 0);   // test stand-in for "the new exe started"
         if (e.Args.Contains(Services.ReaderMcp.Arg))
         {
             // Qwen Code starts this as its web-page reader (an MCP server on stdin/stdout); no window.
