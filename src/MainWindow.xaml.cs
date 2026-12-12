@@ -626,6 +626,8 @@ public partial class MainWindow : FluentWindow, IShell
             }
             if (_stats is not null && HealthAdvice.VramWarning(_stats) is { } vw)
                 items.Add(new() { Level = Health.Warn, Title = "Another app is crowding the GPU", Detail = vw });
+            if (!OllamaClient.IsRemote && HealthAdvice.DriverWarning(HealthAdvice.ReadTail(HealthAdvice.OllamaLog)) is { } dw)
+                items.Add(new() { Level = Health.Bad, Title = "Update your NVIDIA driver", Detail = dw });
 
             if (OllamaClient.IsRemote && choices.Count > 0)
             {

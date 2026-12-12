@@ -29,6 +29,7 @@ maison sets up [Ollama](https://ollama.com) and a Qwen model sized for your grap
   get a notification when an agent finishes and is waiting for you.
 - **See what your PC is doing.** Live gauges for the GPU, memory, CPU and power show how much of each the AI is using.
   If another app is hogging graphics memory and slowing the AI down, maison warns you and shows which app it is.
+  It also tells you if a model crashed because your NVIDIA driver is too old.
 - **Models made easy.** Browse models that fit your GPU, install them with a progress bar, and see which ones you
   haven't used in a while so you can free up disk space. You can even move all models to a bigger drive.
 - **Big models, if you're patient (experimental).** In **Settings → Big models**, switch on [AirLLM](https://github.com/lyogavin/airllm)
