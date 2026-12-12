@@ -111,9 +111,10 @@ public static class AirLlmSelfTest
             int ok = SelfUpdater.RunHelper(stagedExe, target, dummy.Id, ["--probe-exit", "0"]);
             Add("swapOk", ok == 0 && SHA256.HashData(File.ReadAllBytes(target)).SequenceEqual(SHA256.HashData(File.ReadAllBytes(self))) && File.ReadAllText(target + ".old") == "OLD", $"code={ok}");
             await Task.Delay(1500);   // let antivirus finish with the copy
+            File.Copy(self, stagedExe, true);   // a successful swap deletes the staged exe
             File.WriteAllText(target, "OLD"); try { File.Delete(target + ".old"); } catch { }
             int bad2 = SelfUpdater.RunHelper(stagedExe, target, dummy.Id, ["--probe-exit", "3"]);
-            Add("swapRollsBack", bad2 == 3 && File.ReadAllText(target) == "OLD", $"code={bad2}");
+            Add("swapRollsBack", bad2 == 3 && File.ReadAllText(target) == "OLD", $"code={bad2} {SelfUpdater.LastError}");
         }
         catch (Exception ex) { r.Add($"error={ex.GetType().Name}: {ex.Message}"); }
         finally

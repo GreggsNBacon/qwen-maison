@@ -139,6 +139,9 @@ public static class SelfUpdater
             try { File.Delete(Path.Combine(Path.GetDirectoryName(staged)!, "pending.txt")); } catch { }
             return 0;
         }
-        catch { return 1; }
+        catch (Exception ex) { LastError = ex.GetType().Name + ": " + ex.Message; return 1; }
     }
+
+    /// <summary>Why the last <see cref="RunHelper"/> gave up (for the self-test).</summary>
+    public static string? LastError { get; private set; }
 }
