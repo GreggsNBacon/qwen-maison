@@ -23,7 +23,13 @@ public abstract record HubEvent
     public sealed record ListChanged : HubEvent;
     public sealed record ConversationChanged(string Id) : HubEvent;
     /// <summary>New reply text and/or thinking since the previous Delta for that message.</summary>
-    public sealed record Delta(string ConvId, string MsgId, string? Text, string? Thinking) : HubEvent;
+    public sealed record Delta(string ConvId, string MsgId, string? Text, string? Thinking) : HubEvent
+    {
+        /// <summary>Where <see cref="Text"/> starts in the reply, in characters. Lets a viewer that also holds a snapshot skip what it already has.</summary>
+        public int Offset { get; init; }
+        /// <summary>Where <see cref="Thinking"/> starts in the reply's thinking text.</summary>
+        public int ThinkingOffset { get; init; }
+    }
     public sealed record Busy(string ConvId, bool On) : HubEvent;
     /// <summary><see cref="Kind"/> is "trim", "doc", "water", "error" or "info".</summary>
     public sealed record Note(string ConvId, string Text, string Kind) : HubEvent;
@@ -102,6 +108,9 @@ public sealed class ChatHub(ChatStore store, WaterMeter water, IChatBackend back
     }
 
     public IReadOnlyList<ConversationSummary> List(string? q) => store.List(q);
+
+    /// <summary>The bytes of a file stored with a conversation (an image shown as a thumbnail), or null.</summary>
+    public byte[]? ReadAttachment(string convId, string file) => store.ReadAttachment(convId, file);
 
     public void Rename(string id, string title)
     {
@@ -304,6 +313,7 @@ public sealed class ChatHub(ChatStore store, WaterMeter water, IChatBackend back
         var pendingThinking = new StringBuilder();
         var sinceDelta = new Stopwatch(); // not running until the first Delta, so that one goes out at once
         var sinceSave = Stopwatch.StartNew();
+        int textSent = 0, thinkingSent = 0;
         bool stopped = false;
         string? error = null;
 
@@ -311,7 +321,9 @@ public sealed class ChatHub(ChatStore store, WaterMeter water, IChatBackend back
         {
             if (pendingText.Length == 0 && pendingThinking.Length == 0) return;
             Raise(new HubEvent.Delta(id, reply.Id, pendingText.Length > 0 ? pendingText.ToString() : null,
-                pendingThinking.Length > 0 ? pendingThinking.ToString() : null));
+                pendingThinking.Length > 0 ? pendingThinking.ToString() : null) { Offset = textSent, ThinkingOffset = thinkingSent });
+            textSent += pendingText.Length;
+            thinkingSent += pendingThinking.Length;
             pendingText.Clear();
             pendingThinking.Clear();
             sinceDelta.Restart();
@@ -397,7 +409,7 @@ public sealed class ChatHub(ChatStore store, WaterMeter water, IChatBackend back
         }
         catch { title = ""; }
         if (title.Length == 0) title = string.Join(' ', first.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Take(6));
-        if (title.Length > 60) title = title[..60];
+        if (title.Length > 60) title = title[..60].TrimEnd();
         if (title.Length == 0) return;
 
         lock (live.Lock)
