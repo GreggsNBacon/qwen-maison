@@ -50,6 +50,8 @@
     <EmbeddedResource Include="Assets\Repair-Ollama.ps1" LogicalName="Repair-Ollama.ps1" />
     <!-- xterm.js (MIT) for the in-app terminal; served offline from the exe -->
     <EmbeddedResource Include="Assets\terminal\*.js;Assets\terminal\*.css" LogicalName="terminal/%(Filename)%(Extension)" />
+    <!-- maison chat page, with marked (MIT) and DOMPurify (Apache-2.0 or MPL-2.0) bundled; served offline from the exe -->
+    <EmbeddedResource Include="Assets\chat\**\*.*" LogicalName="chat/%(RecursiveDir)%(Filename)%(Extension)" />
     <EmbeddedResource Include="Assets\airllm\sidecar.py" LogicalName="airllm/sidecar.py" />
     <!-- phone web portal pages -->
     <EmbeddedResource Include="Assets\portal\*.html;Assets\portal\*.png" LogicalName="portal/%(Filename)%(Extension)" />

@@ -1188,6 +1188,15 @@ public partial class MainWindow : FluentWindow, IShell
         var dir = await SelfTestDir();
         if (dir is null) return;
         Directory.CreateDirectory(dir);
+        if (Environment.GetCommandLineArgs().Contains("--chat-only"))   // quick loop while working on the chat page: nothing but the chat check
+        {
+            string only;
+            try { only = await Services.Chat.ChatSelfTest.RunAsync(dir, BaseMain); }
+            catch (Exception ex) { only = "CHAT: exception " + ex; }
+            File.WriteAllLines(Path.Combine(dir, "selftest.txt"), [only]);
+            Application.Current.Shutdown();
+            return;
+        }
         await Task.Delay(7000);   // first stats sample + gauge animation
         Snap(Path.Combine(dir, "dashboard.png"));
         foreach (var page in new[] { "models", "setup", "system", "extensions", "settings", "pool", "terminals" })
@@ -1703,7 +1712,15 @@ public partial class MainWindow : FluentWindow, IShell
             catch (Exception ex) { airllmResult = "AIRLLM: exception " + ex; }
         }
 
-        var lines = new List<string> { "STATUS:", settingsWindowResult, pullResult,termResult, simpleResult, accentResult, toastResult, jitterResult, launchResult, poolResult, updateResult, autoResult, windowResult, portalResult, airllmResult };
+        // Optional: --chat shows the chat page, sends a message through the hub and screenshots the reply and the open side panel.
+        var chatResult = "";
+        if (args.Contains("--chat"))
+        {
+            try { chatResult = await Services.Chat.ChatSelfTest.RunAsync(dir, BaseMain); }
+            catch (Exception ex) { chatResult = "CHAT: exception " + ex; }
+        }
+
+        var lines = new List<string> { "STATUS:", settingsWindowResult, pullResult,termResult, simpleResult, accentResult, toastResult, jitterResult, launchResult, poolResult, updateResult, autoResult, windowResult, portalResult, airllmResult, chatResult };
         lines.AddRange(_status.Select(s => $"[{s.Level}] {s.Title} | {s.Detail}"));
         lines.Add($"GAUGES: temp={GTemp.Display} load={GLoad.Display} power={GPower.Display} vram={GVram.Display} cpu={GCpu.Display} ram={GRam.Display} | ai: load={GLoad.AiDisplay} power={GPower.AiDisplay} vram={GVram.AiDisplay} cpu={GCpu.AiDisplay} ram={GRam.AiDisplay} | {GpuTitle.Text} | {GpuExtra.Text}");
         if (_stats is { } st)

@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'self' ws: wss:">
+<meta name="color-scheme" content="dark">
+<title>maison chat</title>
+<style>{{css}}</style>
+</head>
+<body class="mode-{{mode}}">
+<script>window.__errs = []; window.addEventListener('error', function (e) { window.__errs.push(String(e.message) + ' @' + e.lineno); });</script>
+<div id="chat-root">
+  <aside id="rail" class="no-anim" aria-label="Chats">
+    <div class="rail-top">
+      <button id="btn-menu" class="icon" type="button" title="Show chats" aria-label="Show chats">&#9776;</button>
+      <button id="btn-new" type="button" title="New chat" aria-label="New chat"><span class="plus">&#xFF0B;</span><span class="newlabel">New Chat</span></button>
+    </div>
+    <div class="rail-body">
+      <input id="search" type="search" placeholder="Search chats" autocomplete="off" aria-label="Search chats">
+      <div id="list"></div>
+    </div>
+    <div class="rail-foot">
+      <a id="pc-link" href="/pc" hidden>PC &amp; sessions</a>
+      <div class="saved">Saved on this PC only</div>
+      <div class="water"><span id="water"></span><button id="water-info" class="info" type="button" aria-label="About the water counter">&#9432;</button></div>
+      <div id="water-pop" hidden></div>
+    </div>
+  </aside>
+  <div id="scrim" hidden></div>
+  <main id="main">
+    <header id="topbar"><span class="brand">maison</span><span id="pill" class="pill"></span></header>
+    <div id="conn" hidden>Reconnecting&hellip;</div>
+    <div id="banner" hidden></div>
+    <div id="scroll">
+      <div id="empty" hidden>
+        <h1>Hi! What can I help with?</h1>
+        <div class="cards">
+          <button class="card" type="button" data-card="write"><span class="ci">&#9997;&#65039;</span><b>Write something</b><small>an email, a card, a post</small></button>
+          <button class="card" type="button" data-card="doc"><span class="ci">&#128196;</span><b>Explain a document</b><small>drop in a PDF or letter</small></button>
+          <button class="card" type="button" data-card="photo"><span class="ci">&#128247;</span><b>Look at a photo</b><small>or a screenshot</small></button>
+          <button class="card" type="button" data-card="decide"><span class="ci">&#128161;</span><b>Help me decide</b><small>talk it through</small></button>
+        </div>
+      </div>
+      <div id="msgs"></div>
+    </div>
+    <div id="composer-wrap">
+      <div id="not-ready" hidden></div>
+      <div id="chips"></div>
+      <div id="composer">
+        <button id="btn-attach" class="icon" type="button" title="Attach files" aria-label="Attach files">&#128206;</button>
+        <textarea id="input" rows="1" placeholder="Message maison" aria-label="Message"></textarea>
+        <button id="btn-mic" class="icon" type="button" title="Speak" aria-label="Speak" hidden>&#127908;</button>
+        <button id="btn-send" type="button" title="Send" aria-label="Send">&#10148;</button>
+      </div>
+      <div id="footer"></div>
+    </div>
+  </main>
+</div>
+<div id="ctx" hidden><button type="button" data-act="rename">Rename</button><button type="button" data-act="delete">Delete</button></div>
+<div id="modal" hidden>
+  <div class="dlg" role="dialog" aria-modal="true">
+    <div id="dlg-text"></div>
+    <input id="dlg-input" type="text" maxlength="60" hidden>
+    <div class="dlg-btns"><button id="dlg-cancel" type="button">Cancel</button><button id="dlg-ok" type="button" class="primary">OK</button></div>
+  </div>
+</div>
+<input id="file" type="file" multiple hidden>
+<script>{{vendor}}</script>
+<script>window.MAISON_MODE = '{{mode}}';</script>
+<script>{{js}}</script>
+</body>
+</html>
